@@ -2,6 +2,7 @@ import type { AuthUser } from "../../../lib/session";
 import { toProjectListItem } from "../dtos/projects.dto";
 import type { ProjectMemberRole } from "../schemas/projects.schema";
 import type { ProjectRepos } from "../repositories/contracts";
+import { resolveArchivedByUsers } from "./shared";
 
 export function makeListMyProjectsUseCase(deps: { repos: ProjectRepos }) {
   return async function listMyProjects(actor: AuthUser) {
@@ -19,9 +20,16 @@ export function makeListMyProjectsUseCase(deps: { repos: ProjectRepos }) {
       rolesByProject.set(membership.projectId, current);
     }
 
+    const archivers = await resolveArchivedByUsers(deps.repos, rows);
+
     return {
       data: rows.map((project) =>
-        toProjectListItem(project, actor.id, rolesByProject.get(project.id) ?? []),
+        toProjectListItem(
+          project,
+          actor.id,
+          rolesByProject.get(project.id) ?? [],
+          project.archivedBy ? (archivers.get(project.archivedBy) ?? null) : null,
+        ),
       ),
     };
   };

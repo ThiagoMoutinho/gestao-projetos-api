@@ -51,6 +51,20 @@ export const projects = pgTable(
     baselineEndAt: timestamp("baseline_end_at"),
     plannedStartAt: timestamp("planned_start_at"),
     plannedEndAt: timestamp("planned_end_at"),
+    /** Arquivamento soft: não apaga histórico; independente da situação (inclui concluídos). */
+    archivedBy: text("archived_by").references(() => user.id),
+    archivedAt: timestamp("archived_at"),
+    /**
+     * Justificativa do último arquivamento. Nullable de propósito: arquivamentos anteriores à
+     * obrigatoriedade ficam sem motivo inventado. Não é limpa no desarquivo (preservação).
+     */
+    archiveReason: text("archive_reason"),
+    archiveJustification: text("archive_justification"),
+    /** Só preenchido quando o motivo é OUTRO; nulo nos demais casos e no legado. */
+    archiveOtherDescription: text("archive_other_description"),
+    /** Última restauração; independente de archived_at (o projeto pode estar ativo de novo). */
+    lastRestoredBy: text("last_restored_by").references(() => user.id),
+    lastRestoredAt: timestamp("last_restored_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -59,6 +73,7 @@ export const projects = pgTable(
   },
   (table) => [
     index("projects_owner_id_idx").on(table.ownerId),
+    index("projects_archived_at_idx").on(table.archivedAt),
     check(
       "projects_planned_dates_chk",
       sql`${table.plannedEndAt} IS NULL OR ${table.plannedStartAt} IS NULL OR ${table.plannedEndAt} >= ${table.plannedStartAt}`,
@@ -66,6 +81,40 @@ export const projects = pgTable(
     check(
       "projects_baseline_dates_chk",
       sql`${table.baselineEndAt} IS NULL OR ${table.baselineStartAt} IS NULL OR ${table.baselineEndAt} >= ${table.baselineStartAt}`,
+    ),
+    check(
+      "projects_archived_complete_chk",
+      sql`(${table.archivedBy} IS NULL) = (${table.archivedAt} IS NULL)`,
+    ),
+    /**
+     * Legado: os três campos nulos (arquivado antes da justificativa obrigatória).
+     * Novos: motivo + justificativa juntos; descrição específica só com OUTRO.
+     * Não amarra a archived_at — senão impede updates de registros antigos.
+     */
+    check(
+      "projects_archive_justification_chk",
+      sql`(
+        (${table.archiveReason} IS NULL AND ${table.archiveJustification} IS NULL AND ${table.archiveOtherDescription} IS NULL)
+        OR (
+          ${table.archiveReason} IS NOT NULL
+          AND ${table.archiveJustification} IS NOT NULL
+          AND ${table.archiveReason} IN (
+            'CONCLUIDO_ADMINISTRATIVAMENTE',
+            'CANCELADO_DECISAO_INSTITUCIONAL',
+            'DESCONTINUADO',
+            'SUBSTITUIDO_POR_OUTRA_INICIATIVA',
+            'OUTRO'
+          )
+          AND (
+            (${table.archiveReason} = 'OUTRO' AND ${table.archiveOtherDescription} IS NOT NULL)
+            OR (${table.archiveReason} <> 'OUTRO' AND ${table.archiveOtherDescription} IS NULL)
+          )
+        )
+      )`,
+    ),
+    check(
+      "projects_last_restored_complete_chk",
+      sql`(${table.lastRestoredBy} IS NULL) = (${table.lastRestoredAt} IS NULL)`,
     ),
   ],
 );

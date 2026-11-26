@@ -1,7 +1,7 @@
 import type { AuthUser } from "../../../lib/session";
 import { toProjectDetail } from "../dtos/projects.dto";
 import type { ProjectRepos } from "../repositories/contracts";
-import { assertCanView, loadProjectAccess, ownerNotFoundError } from "./shared";
+import { assertCanView, loadProjectAccess, ownerNotFoundError, resolveArchivedByUsers } from "./shared";
 
 export function makeGetProjectUseCase(deps: { repos: ProjectRepos }) {
   return async function getProject(actor: AuthUser, projectId: string) {
@@ -17,6 +17,9 @@ export function makeGetProjectUseCase(deps: { repos: ProjectRepos }) {
       throw ownerNotFoundError();
     }
 
-    return toProjectDetail(project, owner, actor.id, [...context.memberRoles]);
+    const archivers = await resolveArchivedByUsers(deps.repos, [project]);
+    const archivedByUser = project.archivedBy ? (archivers.get(project.archivedBy) ?? null) : null;
+
+    return toProjectDetail(project, owner, actor.id, [...context.memberRoles], archivedByUser);
   };
 }

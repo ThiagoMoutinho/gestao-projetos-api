@@ -7,6 +7,7 @@ import { DrizzleProjectMembersRepository } from "../repositories/project-members
 import { DrizzleProjectsRepository } from "../repositories/projects.repository";
 import { DrizzleUsersRepository } from "../repositories/users.repository";
 import { makeAddProjectMemberUseCase } from "../use-cases/add-project-member";
+import { makeArchiveProjectUseCase, makeUnarchiveProjectUseCase } from "../use-cases/archive-project";
 import { makeCreateProjectUseCase } from "../use-cases/create-project";
 import { makeGetProjectUseCase } from "../use-cases/get-project";
 import { makeListMemberCandidatesUseCase } from "../use-cases/list-member-candidates";
@@ -41,6 +42,8 @@ export function makeProjectsModule(database: Database) {
     listMyProjects: makeListMyProjectsUseCase(deps),
     getProject: makeGetProjectUseCase(deps),
     updateProject: makeUpdateProjectUseCase(deps),
+    archiveProject: makeArchiveProjectUseCase(deps),
+    unarchiveProject: makeUnarchiveProjectUseCase(deps),
     transferProjectOwner: makeTransferProjectOwnerUseCase(deps),
     listProjectMembers: makeListProjectMembersUseCase(deps),
     addProjectMember: makeAddProjectMemberUseCase(deps),

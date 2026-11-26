@@ -3,6 +3,7 @@ import { toProjectListItem } from "../dtos/projects.dto";
 import { canListAllProjects } from "../projects.authorization";
 import type { ProjectRepos } from "../repositories/contracts";
 import type { ProjectMemberRole } from "../schemas/projects.schema";
+import { resolveArchivedByUsers } from "./shared";
 
 export function makeListProjectsUseCase(deps: { repos: ProjectRepos }) {
   return async function listProjects(actor: AuthUser) {
@@ -20,9 +21,16 @@ export function makeListProjectsUseCase(deps: { repos: ProjectRepos }) {
       rolesByProject.set(membership.projectId, current);
     }
 
+    const archivers = await resolveArchivedByUsers(deps.repos, rows);
+
     return {
       data: rows.map((project) =>
-        toProjectListItem(project, actor.id, rolesByProject.get(project.id) ?? []),
+        toProjectListItem(
+          project,
+          actor.id,
+          rolesByProject.get(project.id) ?? [],
+          project.archivedBy ? (archivers.get(project.archivedBy) ?? null) : null,
+        ),
       ),
     };
   };

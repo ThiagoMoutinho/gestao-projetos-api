@@ -29,12 +29,19 @@ export type InMemoryStore = {
   audit: InMemoryAuditEntry[];
 };
 
-/** Projeto sem planejamento definido (datas vigentes e linha de base vazias). */
+/** Projeto sem planejamento definido (datas vigentes e linha de base vazias) e não arquivado. */
 export const noPlan = {
   baselineStartAt: null,
   baselineEndAt: null,
   plannedStartAt: null,
   plannedEndAt: null,
+  archivedBy: null,
+  archivedAt: null,
+  archiveReason: null,
+  archiveJustification: null,
+  archiveOtherDescription: null,
+  lastRestoredBy: null,
+  lastRestoredAt: null,
 } satisfies Partial<ProjectRow>;
 
 export function createInMemoryStore(seed?: Partial<InMemoryStore>): InMemoryStore {

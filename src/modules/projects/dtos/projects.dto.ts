@@ -1,5 +1,5 @@
 import type { projectMembers, projects, user } from "../../../db/schema";
-import type { ProjectMemberRole } from "../schemas/projects.schema";
+import type { ProjectArchiveReason, ProjectMemberRole } from "../schemas/projects.schema";
 
 export type ProjectRow = typeof projects.$inferSelect;
 /** Linha de participante. `functionId` é opcional aqui para os testes e fixtures que não usam funções do catálogo. */
@@ -49,8 +49,37 @@ export type ProjectDto = {
   baselineEndAt: string | null;
   plannedStartAt: string | null;
   plannedEndAt: string | null;
+  /** Instantâneo ISO do arquivamento; null = projeto ativo na lista. */
+  archivedAt: string | null;
+  archivedBy: string | null;
+  /**
+   * Usuário de `archived_by` (tabela user). Null se não arquivado ou se o usuário
+   * não puder ser resolvido (inconsistência histórica) — a UI não inventa pela equipe.
+   */
+  archivedByUser: UserSummaryDto | null;
+  /** Null = arquivamento legado (antes da justificativa obrigatória) ou nunca arquivado com motivo. */
+  archiveReason: ProjectArchiveReason | null;
+  archiveJustification: string | null;
+  archiveOtherDescription: string | null;
+  lastRestoredAt: string | null;
+  lastRestoredBy: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ProjectArchiveDto = {
+  projectId: string;
+  archivedAt: string;
+  archivedBy: string;
+  archiveReason: ProjectArchiveReason;
+  archiveJustification: string;
+  archiveOtherDescription: string | null;
+};
+
+export type ArchiveProjectInput = {
+  reason: ProjectArchiveReason;
+  justification: string;
+  otherDescription?: string;
 };
 
 export type ProjectListItemDto = ProjectDto & {
@@ -88,7 +117,7 @@ export function toUserSummary(row: UserRow): UserSummaryDto {
   };
 }
 
-export function toProjectDto(row: ProjectRow): ProjectDto {
+export function toProjectDto(row: ProjectRow, archivedByUser: UserRow | null = null): ProjectDto {
   return {
     id: row.id,
     name: row.name,
@@ -101,6 +130,14 @@ export function toProjectDto(row: ProjectRow): ProjectDto {
     baselineEndAt: row.baselineEndAt?.toISOString() ?? null,
     plannedStartAt: row.plannedStartAt?.toISOString() ?? null,
     plannedEndAt: row.plannedEndAt?.toISOString() ?? null,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+    archivedBy: row.archivedBy ?? null,
+    archivedByUser: archivedByUser ? toUserSummary(archivedByUser) : null,
+    archiveReason: (row.archiveReason as ProjectArchiveReason | null) ?? null,
+    archiveJustification: row.archiveJustification ?? null,
+    archiveOtherDescription: row.archiveOtherDescription ?? null,
+    lastRestoredAt: row.lastRestoredAt?.toISOString() ?? null,
+    lastRestoredBy: row.lastRestoredBy ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -110,9 +147,10 @@ export function toProjectListItem(
   row: ProjectRow,
   actorId: string,
   roles: ProjectMemberRole[],
+  archivedByUser: UserRow | null = null,
 ): ProjectListItemDto {
   return {
-    ...toProjectDto(row),
+    ...toProjectDto(row, archivedByUser),
     isOwner: row.ownerId === actorId,
     roles: uniqueRoles(roles),
   };
@@ -123,9 +161,10 @@ export function toProjectDetail(
   owner: UserRow,
   actorId: string,
   roles: ProjectMemberRole[],
+  archivedByUser: UserRow | null = null,
 ): ProjectDetailDto {
   return {
-    ...toProjectDto(row),
+    ...toProjectDto(row, archivedByUser),
     owner: toUserSummary(owner),
     isOwner: row.ownerId === actorId,
     roles: uniqueRoles(roles),

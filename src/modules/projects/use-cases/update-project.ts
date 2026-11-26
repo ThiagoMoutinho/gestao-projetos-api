@@ -6,6 +6,7 @@ import { canTransferOwnership } from "../projects.authorization";
 import type { ProjectRepos, TransactionRunner } from "../repositories/contracts";
 import {
   assertCanUpdate,
+  assertProjectNotArchived,
   loadProjectAccess,
   ownerNotFoundError,
   recordOwnerTransfer,
@@ -27,6 +28,7 @@ export function makeUpdateProjectUseCase(deps: {
       projectId,
     );
     assertCanUpdate(context);
+    assertProjectNotArchived(project);
 
     const ownerIdChanged = Boolean(input.ownerId && input.ownerId !== project.ownerId);
     const statusChanged = input.status !== undefined && input.status !== project.status;

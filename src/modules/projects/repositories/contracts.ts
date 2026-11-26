@@ -25,6 +25,13 @@ export type ProjectUpdateRecord = {
   baselineEndAt?: Date | null;
   plannedStartAt?: Date | null;
   plannedEndAt?: Date | null;
+  archivedBy?: string | null;
+  archivedAt?: Date | null;
+  archiveReason?: string | null;
+  archiveJustification?: string | null;
+  archiveOtherDescription?: string | null;
+  lastRestoredBy?: string | null;
+  lastRestoredAt?: Date | null;
   updatedAt?: Date;
 };
 

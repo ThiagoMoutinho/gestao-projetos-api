@@ -4,7 +4,9 @@ import type { AuthUser } from "../../lib/session";
 import { getAuthUser } from "../../lib/session";
 import type {
   AddProjectMemberInput,
+  ArchiveProjectInput,
   CreateProjectInput,
+  ProjectArchiveDto,
   ProjectDetailDto,
   ProjectListItemDto,
   ProjectMemberDto,
@@ -26,6 +28,12 @@ type ProjectUseCases = {
     projectId: string,
     input: UpdateProjectInput,
   ) => Promise<ProjectDetailDto>;
+  archiveProject: (
+    actor: AuthUser,
+    projectId: string,
+    input: ArchiveProjectInput,
+  ) => Promise<ProjectArchiveDto>;
+  unarchiveProject: (actor: AuthUser, projectId: string) => Promise<void>;
   transferProjectOwner: (
     actor: AuthUser,
     projectId: string,
@@ -90,6 +98,20 @@ export function makeProjectsController(useCases: ProjectUseCases) {
         request.params.id,
         request.body,
       );
+    },
+
+    async archive(
+      request: FastifyRequest<{ Params: { id: string }; Body: ArchiveProjectInput }>,
+    ) {
+      return useCases.archiveProject(getAuthUser(request), request.params.id, request.body);
+    },
+
+    async unarchive(
+      request: FastifyRequest<{ Params: { id: string } }>,
+      reply: FastifyReply,
+    ) {
+      await useCases.unarchiveProject(getAuthUser(request), request.params.id);
+      return reply.status(204).send();
     },
 
     async listMembers(request: FastifyRequest<{ Params: { id: string } }>) {

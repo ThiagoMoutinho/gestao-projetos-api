@@ -5,8 +5,10 @@ import { requireAuth } from "../../lib/session";
 import type { ProjectsController } from "./projects.controller";
 import {
   addProjectMemberBodySchema,
+  archiveProjectBodySchema,
   createProjectBodySchema,
   errorResponses,
+  projectArchiveResponseSchema,
   projectDetailResponseSchema,
   projectIdParamsSchema,
   projectListResponseSchema,
@@ -111,6 +113,46 @@ export function makeProjectsRoutes(
         },
       },
       (request) => controller.update(request),
+    );
+
+    app.post(
+      "/projects/:id/archive",
+      {
+        schema: {
+          operationId: "archiveProject",
+          tags: ["Projetos"],
+          summary: "Arquivar projeto",
+          description:
+            "Arquivamento soft com motivo e justificativa obrigatórios: o projeto sai das abas Ativos/Concluídos, sem apagar EAP, datas, evidências ou situação. Quem pode editar o cadastro também pode arquivar.",
+          security: [{ cookieAuth: [] }],
+          params: projectIdParamsSchema,
+          body: archiveProjectBodySchema,
+          response: {
+            200: projectArchiveResponseSchema,
+            ...errorResponses,
+          },
+        },
+      },
+      (request) => controller.archive(request),
+    );
+
+    app.post(
+      "/projects/:id/unarchive",
+      {
+        schema: {
+          operationId: "unarchiveProject",
+          tags: ["Projetos"],
+          summary: "Desarquivar projeto",
+          description: "Remove o arquivamento soft; o projeto volta às abas conforme a situação.",
+          security: [{ cookieAuth: [] }],
+          params: projectIdParamsSchema,
+          response: {
+            204: z.undefined(),
+            ...errorResponses,
+          },
+        },
+      },
+      (request, reply) => controller.unarchive(request, reply),
     );
 
     app.get(

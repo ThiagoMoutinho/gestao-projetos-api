@@ -1,5 +1,6 @@
 import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
+import type { ProjectRow, UserRow } from "../dtos/projects.dto";
 import type { ProjectAccessContext } from "../projects.authorization";
 import {
   canManageProjectMembers,
@@ -8,6 +9,26 @@ import {
 } from "../projects.authorization";
 import type { ProjectRepos } from "../repositories/contracts";
 import type { ProjectMemberRole } from "../schemas/projects.schema";
+
+/** Resolve usuários de `archived_by` pela tabela user (sem inferir pela equipe do projeto). */
+export async function resolveArchivedByUsers(
+  repos: ProjectRepos,
+  rows: ReadonlyArray<Pick<ProjectRow, "archivedBy">>,
+): Promise<Map<string, UserRow>> {
+  const ids = [
+    ...new Set(rows.map((row) => row.archivedBy).filter((id): id is string => Boolean(id))),
+  ];
+  const users = new Map<string, UserRow>();
+  await Promise.all(
+    ids.map(async (id) => {
+      const row = await repos.users.findById(id);
+      if (row) {
+        users.set(id, row);
+      }
+    }),
+  );
+  return users;
+}
 
 export async function loadProjectAccess(
   repos: ProjectRepos,
@@ -47,6 +68,17 @@ export function assertCanUpdate(context: ProjectAccessContext) {
       403,
       "Você não tem permissão para atualizar este projeto.",
       "PROJECT_UPDATE_FORBIDDEN",
+    );
+  }
+}
+
+/** Bloqueia edição de cadastro enquanto o projeto estiver arquivado (desarquivar primeiro). */
+export function assertProjectNotArchived(project: { archivedAt: Date | null }) {
+  if (project.archivedAt) {
+    throw new HttpError(
+      409,
+      "Projeto arquivado: desarquive antes de alterar o cadastro.",
+      "PROJECT_ARCHIVED",
     );
   }
 }
