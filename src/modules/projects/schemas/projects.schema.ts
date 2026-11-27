@@ -15,6 +15,7 @@ export const projectStatusSchema = z.enum([
 export const projectMemberRoleSchema = z.enum([
   "DONO_PROJETO",
   "GESTOR",
+  "PATROCINADOR",
   "PO",
   "DESENVOLVEDOR",
   "RESPONSAVEL_TECNICO",

@@ -29,6 +29,7 @@ export const RESERVED_ROLE_NAMES = [
   "Dono do projeto",
   "Dono projeto",
   "Gestor",
+  "Patrocinador",
   "PO",
   "Responsável técnico",
   "Desenvolvedor",

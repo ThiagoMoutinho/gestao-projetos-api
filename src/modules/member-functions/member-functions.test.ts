@@ -98,7 +98,7 @@ describe("Nome da função", () => {
   });
 
   it("reconhece os papéis fixos ignorando caixa, acento e espaços", () => {
-    for (const nome of ["Desenvolvedor", "  desenvolvedor ", "GESTOR", "Responsavel  tecnico", "po", "Observador", "Dono do Projeto", "Fornecedor"]) {
+    for (const nome of ["Desenvolvedor", "  desenvolvedor ", "GESTOR", "Patrocinador", "Responsavel  tecnico", "po", "Observador", "Dono do Projeto", "Fornecedor"]) {
       assert.equal(isReservedFunctionName(nome), true, nome);
     }
     assert.equal(isReservedFunctionName("Stakeholder"), false);
@@ -127,7 +127,7 @@ describe("Catálogo: permissões", () => {
       const useCases = makeMemberFunctionsUseCases(repo);
       const created = await useCases.create(user("u", role), "  Stakeholder ");
       assert.equal(created.name, "Stakeholder");
-      assert.equal((await useCases.update(user("u", role), created.id, { name: "Patrocinador" })).name, "Patrocinador");
+      assert.equal((await useCases.update(user("u", role), created.id, { name: "Apoiador" })).name, "Apoiador");
       await useCases.remove(user("u", role), created.id);
     }
   });
@@ -136,16 +136,16 @@ describe("Catálogo: permissões", () => {
     const { repo, members } = memoryRepo();
     const useCases = makeMemberFunctionsUseCases(repo);
     const a = await useCases.create(PMO, "Stakeholder");
-    await useCases.create(PMO, "Patrocinador");
+    await useCases.create(PMO, "Apoiador");
     members.set(a.id, 3);
     await useCases.update(PMO, a.id, { isActive: false });
 
     const gestor = await useCases.list(user("g", "GESTOR"), true);
-    assert.deepEqual(gestor.data.map((entry) => entry.name), ["Patrocinador"], "gestor não vê desativadas");
+    assert.deepEqual(gestor.data.map((entry) => entry.name), ["Apoiador"], "gestor não vê desativadas");
     assert.ok(gestor.data.every((entry) => entry.usage === null), "gestor não vê o uso");
 
     const gerente = await useCases.list(PMO, true);
-    assert.deepEqual(gerente.data.map((entry) => [entry.name, entry.isActive, entry.usage?.members]), [["Patrocinador", true, 0], ["Stakeholder", false, 3]]);
+    assert.deepEqual(gerente.data.map((entry) => [entry.name, entry.isActive, entry.usage?.members]), [["Apoiador", true, 0], ["Stakeholder", false, 3]]);
   });
 });
 
@@ -164,7 +164,7 @@ describe("Catálogo: criar", () => {
   it("recusa nome igual ao de um papel fixo e nome sem letras ou números", async () => {
     const { repo, rows } = memoryRepo();
     const useCases = makeMemberFunctionsUseCases(repo);
-    for (const nome of ["Desenvolvedor", "  desenvolvedor ", "GESTOR", "Responsavel  tecnico", "po", "Observador", "Dono do Projeto", "Fornecedor"]) {
+    for (const nome of ["Desenvolvedor", "  desenvolvedor ", "GESTOR", "Patrocinador", "Responsavel  tecnico", "po", "Observador", "Dono do Projeto", "Fornecedor"]) {
       const erro = await failure(useCases.create(PMO, nome));
       assert.equal(erro.statusCode, 409, nome);
       assert.equal(erro.code, "MEMBER_FUNCTION_RESERVED", nome);
@@ -192,8 +192,9 @@ describe("Catálogo: editar, desativar e reativar", () => {
     const { repo } = memoryRepo();
     const useCases = makeMemberFunctionsUseCases(repo);
     const a = await useCases.create(PMO, "Stakeholder");
-    await useCases.create(PMO, "Patrocinador");
-    assert.equal((await failure(useCases.update(PMO, a.id, { name: "patrocinador" }))).code, "MEMBER_FUNCTION_DUPLICATE");
+    await useCases.create(PMO, "Apoiador");
+    assert.equal((await failure(useCases.update(PMO, a.id, { name: "apoiador" }))).code, "MEMBER_FUNCTION_DUPLICATE");
+    assert.equal((await failure(useCases.update(PMO, a.id, { name: "Patrocinador" }))).code, "MEMBER_FUNCTION_RESERVED");
     assert.equal((await failure(useCases.update(PMO, a.id, { name: "Desenvolvedor" }))).code, "MEMBER_FUNCTION_RESERVED");
     assert.equal((await failure(useCases.update(PMO, a.id, { name: "!!" }))).code, "MEMBER_FUNCTION_NAME_INVALID");
     // só mudar a caixa do próprio nome é permitido (mesma chave, é a mesma função)

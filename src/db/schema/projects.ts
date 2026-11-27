@@ -26,6 +26,7 @@ export const projectStatusEnum = pgEnum("project_status", [
 export const projectMemberRoleEnum = pgEnum("project_member_role", [
   "DONO_PROJETO",
   "GESTOR",
+  "PATROCINADOR",
   "PO",
   "DESENVOLVEDOR",
   "RESPONSAVEL_TECNICO",

@@ -267,6 +267,13 @@
       "when": 1795712000000,
       "tag": "0037_project_archive_justification",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795800000000,
+      "tag": "0038_project_member_role_patrocinador",
+      "breakpoints": true
     }
   ]
 }
