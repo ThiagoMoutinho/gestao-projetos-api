@@ -120,6 +120,13 @@ describe("autorização de projetos", () => {
     );
   });
 
+  it("patrocinador vinculado consulta o projeto sem gerenciar equipe", () => {
+    const sponsor = context("COLABORADOR", { memberRoles: ["PATROCINADOR"] });
+    assert.equal(canViewProject(sponsor), true);
+    assert.equal(canUpdateProject(sponsor), false);
+    assert.equal(canManageProjectMembers(sponsor), false);
+  });
+
   it("protege a participação DONO_PROJETO do dono principal", () => {
     assert.equal(
       isProtectedOwnerMembership("owner-1", "owner-1", "DONO_PROJETO"),
