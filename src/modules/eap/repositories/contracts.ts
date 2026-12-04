@@ -58,6 +58,12 @@ export type NewEapAuditLogRecord = {
   summary: string;
   payload: Record<string, unknown> | null;
   actorId: string;
+  /**
+   * Opcional: quando informado, grava o instante no insert (coluna `created_at` com default no banco).
+   * Usado quando a ordem do histórico precisa alinhar com outro relógio da mesma operação
+   * (ex.: designação de validador vs. eventos do documento).
+   */
+  createdAt?: Date;
 };
 
 export interface EapPhasesRepository {

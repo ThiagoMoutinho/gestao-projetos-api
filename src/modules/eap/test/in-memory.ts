@@ -744,9 +744,10 @@ class InMemoryEapAuditRepository implements EapAuditRepository {
   constructor(private readonly store: EapInMemoryStore) {}
 
   async create(data: NewEapAuditLogRecord) {
+    const { createdAt, ...rest } = data;
     const row: EapAuditLogRow = {
-      ...data,
-      createdAt: new Date(),
+      ...rest,
+      createdAt: createdAt ?? new Date(),
     };
     this.store.auditLogs.push(row);
     return row;
