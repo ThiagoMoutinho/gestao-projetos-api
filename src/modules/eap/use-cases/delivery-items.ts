@@ -1,5 +1,9 @@
 import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
+import {
+  requireActiveConfigurationOption,
+  type ConfigurationOptionLookup,
+} from "../../platform-admin/configuration-option-guard";
 import { hasProjectManagementRole } from "../../projects/projects.authorization";
 import { canSubmitDeliveryDocuments } from "../eap.authorization";
 import type { EapRepos, EapTransactionRunner } from "../repositories/contracts";
@@ -37,7 +41,12 @@ const WAIVER_ROLES: ReadonlyArray<string> = ["ADMIN", "PMO"];
  * release (GitLab). Regras: quem enviou não valida o próprio envio; o validador é o responsável técnico designado; só ADMIN e PMO
  * dispensa (com justificativa formal); rejeição também exige justificativa; todo o histórico é preservado e auditado.
  */
-export function makeDeliveryItemUseCases(deps: { repos: EapRepos; runInTransaction: EapTransactionRunner }) {
+export function makeDeliveryItemUseCases(deps: {
+  repos: EapRepos;
+  runInTransaction: EapTransactionRunner;
+  /** Quando informado, exige membership ativa em DELIVERY_EVIDENCE_KIND (produção). */
+  configurationOptions?: ConfigurationOptionLookup;
+}) {
   async function load(repos: EapRepos, projectId: string, versionId: string, itemId: string) {
     const version = await repos.deliveryCompliance.getVersion(versionId);
     const item = version && version.projectId === projectId ? await repos.deliveryCompliance.getItem(itemId) : null;
@@ -120,6 +129,9 @@ export function makeDeliveryItemUseCases(deps: { repos: EapRepos; runInTransacti
         );
       }
       assertOpen(project);
+      if (deps.configurationOptions) {
+        await requireActiveConfigurationOption(deps.configurationOptions, "DELIVERY_EVIDENCE_KIND", body.evidenceKind);
+      }
       const evidenceRef = normalizeEvidence(body.evidenceKind, body.evidenceRef);
       if (!evidenceRef) {
         throw new HttpError(400, "Informe um link do SharePoint ou uma referência de tag ou release do GitLab válida.", "DELIVERY_EVIDENCE_INVALID");

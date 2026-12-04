@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { Database } from "../../db/types";
 import { getAuthUser, requireAuth } from "../../lib/session";
+import { DrizzlePlatformAdminRepository } from "../platform-admin/platform-admin.repository";
 import { DrizzleCalendarRepository } from "./business-calendar.repository";
 import {
   calendarChangeListSchema,
@@ -26,7 +27,10 @@ const tags = ["Calendário institucional"];
 const security = [{ cookieAuth: [] }];
 
 export function makeBusinessCalendarModule(database: Database) {
-  return makeBusinessCalendarUseCases(new DrizzleCalendarRepository(database));
+  const platform = new DrizzlePlatformAdminRepository(database);
+  return makeBusinessCalendarUseCases(new DrizzleCalendarRepository(database), {
+    hasManageCalendar: (userId) => platform.hasCapability(userId, "MANAGE_CALENDAR"),
+  });
 }
 
 /**

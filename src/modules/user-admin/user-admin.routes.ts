@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Database } from "../../db/types";
 import { errorResponseSchema } from "../../lib/http-error";
 import { getAuthUser, requireAuth } from "../../lib/session";
+import { DrizzlePlatformAdminRepository } from "../platform-admin/platform-admin.repository";
 import { DrizzleUserAdminRepository } from "./user-admin.repository";
 import {
   adminUserListSchema,
@@ -18,7 +19,10 @@ const security = [{ cookieAuth: [] }];
 const errors = { 400: errorResponseSchema, 401: errorResponseSchema, 403: errorResponseSchema, 404: errorResponseSchema, 409: errorResponseSchema };
 
 export function makeUserAdminModule(database: Database) {
-  return makeUserAdminUseCases(new DrizzleUserAdminRepository(database));
+  const platform = new DrizzlePlatformAdminRepository(database);
+  return makeUserAdminUseCases(new DrizzleUserAdminRepository(database), {
+    hasManageUsers: (userId) => platform.hasCapability(userId, "MANAGE_USERS"),
+  });
 }
 
 /** Ativação e desativação de usuários (somente ADMIN). Usuário inativo não entra, não mantém sessão e não recebe avisos. */

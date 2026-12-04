@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
+import { makeInMemoryConfigurationOptionLookup } from "../../platform-admin/configuration-option-lookup";
 import {
   createInMemoryStore,
   makeInMemoryRepos,
@@ -17,9 +18,61 @@ function actor(role: AuthUser["role"], id = "actor-1"): AuthUser {
 }
 
 const validInput = {
-  reason: "DESCONTINUADO" as const,
+  reason: "DESCONTINUADO",
   justification: "Projeto descontinuado após revisão do portfólio institucional.",
 };
+
+const archiveCatalog = makeInMemoryConfigurationOptionLookup([
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "CONCLUIDO_ADMINISTRATIVAMENTE",
+    label: "Concluído administrativamente",
+    isActive: true,
+    metadata: {},
+  },
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "CANCELADO_DECISAO_INSTITUCIONAL",
+    label: "Cancelado por decisão institucional",
+    isActive: true,
+    metadata: {},
+  },
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "DESCONTINUADO",
+    label: "Descontinuado",
+    isActive: true,
+    metadata: {},
+  },
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "SUBSTITUIDO_POR_OUTRA_INICIATIVA",
+    label: "Substituído por outra iniciativa",
+    isActive: true,
+    metadata: {},
+  },
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "OUTRO",
+    label: "Outro motivo",
+    isActive: true,
+    metadata: { isOther: true },
+  },
+  {
+    groupCode: "PROJECT_ARCHIVE_REASON",
+    code: "MOTIVO_INATIVO",
+    label: "Inativo",
+    isActive: false,
+    metadata: {},
+  },
+  {
+    groupCode: "OPERATIONAL_PAUSE_REASON",
+    code: "DEPENDENCIA_EXTERNA",
+    label: "Dependência externa",
+    isActive: true,
+    metadata: {},
+  },
+]);
 
 function seed(overrides?: {
   archivedAt?: Date | null;
@@ -47,6 +100,7 @@ function seed(overrides?: {
         archivedAt: overrides?.archivedAt ?? null,
         archivedBy: overrides?.archivedBy ?? null,
         archiveReason: overrides?.archiveReason ?? null,
+        archiveReasonLabel: null,
         archiveJustification: overrides?.archiveJustification ?? null,
         archiveOtherDescription: overrides?.archiveOtherDescription ?? null,
         createdAt: new Date("2026-01-01T12:00:00.000Z"),
@@ -76,7 +130,11 @@ function seed(overrides?: {
   const runInTransaction = makeInMemoryTransactionRunner(repos);
   return {
     store,
-    archiveProject: makeArchiveProjectUseCase({ repos, runInTransaction }),
+    archiveProject: makeArchiveProjectUseCase({
+      repos,
+      runInTransaction,
+      configurationOptions: archiveCatalog,
+    }),
     unarchiveProject: makeUnarchiveProjectUseCase({ repos, runInTransaction }),
   };
 }
@@ -181,5 +239,52 @@ describe("ArchiveProject", () => {
     assert.equal(legacy.store.projects[0].archiveReason, null);
     assert.equal(legacy.store.projects[0].archiveJustification, null);
     assert.ok(legacy.store.projects[0].lastRestoredAt);
+  });
+
+  it("aceita todos os códigos administráveis ativos e grava snapshot de rótulo", async () => {
+    const codes = [
+      "CONCLUIDO_ADMINISTRATIVAMENTE",
+      "CANCELADO_DECISAO_INSTITUCIONAL",
+      "DESCONTINUADO",
+      "SUBSTITUIDO_POR_OUTRA_INICIATIVA",
+    ];
+    for (const reason of codes) {
+      const ctx = seed();
+      const result = await ctx.archiveProject(actor("PMO", "pmo-1"), "project-1", {
+        reason,
+        justification: "Justificativa detalhada suficiente para o registro.",
+      });
+      assert.equal(result.archiveReason, reason);
+      assert.ok(result.archiveReasonLabel.length > 0);
+      assert.equal(ctx.store.projects[0].archiveReasonLabel, result.archiveReasonLabel);
+    }
+  });
+
+  it("rejeita motivo inexistente, de outro grupo ou inativo", async () => {
+    const ctx = seed();
+    await assert.rejects(
+      () =>
+        ctx.archiveProject(actor("PMO", "pmo-1"), "project-1", {
+          reason: "NAO_CADASTRADO",
+          justification: "Justificativa detalhada suficiente para o registro.",
+        }),
+      (error: unknown) => error instanceof HttpError && error.code === "CONFIGURATION_OPTION_UNKNOWN",
+    );
+    await assert.rejects(
+      () =>
+        ctx.archiveProject(actor("PMO", "pmo-1"), "project-1", {
+          reason: "DEPENDENCIA_EXTERNA",
+          justification: "Justificativa detalhada suficiente para o registro.",
+        }),
+      (error: unknown) => error instanceof HttpError && error.code === "CONFIGURATION_OPTION_UNKNOWN",
+    );
+    await assert.rejects(
+      () =>
+        ctx.archiveProject(actor("PMO", "pmo-1"), "project-1", {
+          reason: "MOTIVO_INATIVO",
+          justification: "Justificativa detalhada suficiente para o registro.",
+        }),
+      (error: unknown) => error instanceof HttpError && error.code === "CONFIGURATION_OPTION_INACTIVE",
+    );
   });
 });

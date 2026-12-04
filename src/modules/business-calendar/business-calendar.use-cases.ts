@@ -14,7 +14,7 @@ import {
 import type { CreateCalendarDayInput, UpdateCalendarDayInput, ValidateCalendarYearInput } from "./business-calendar.schema";
 import { nationalHolidaySuggestions } from "./national-holidays";
 
-/** Só o ADMIN altera e valida o calendário. */
+/** Só o ADMIN altera e valida o calendário (perfil); a capacidade nominal MANAGE_CALENDAR é exigida quando o checker é informado. */
 export function canManageCalendar(actor: AuthUser) {
   return actor.role === "ADMIN";
 }
@@ -24,7 +24,12 @@ export function canReadCalendar(actor: AuthUser) {
   return actor.role === "ADMIN" || actor.role === "PMO";
 }
 
-const forbiddenManage = () => new HttpError(403, "Somente o ADMIN altera o calendário institucional.", "CALENDAR_FORBIDDEN");
+export type CalendarCapabilityChecker = {
+  hasManageCalendar: (userId: string) => Promise<boolean>;
+};
+
+const forbiddenManage = () =>
+  new HttpError(403, "Somente o ADMIN com capacidade MANAGE_CALENDAR altera o calendário institucional.", "CALENDAR_FORBIDDEN");
 const forbiddenRead = () => new HttpError(403, "Você não tem permissão para consultar o calendário institucional.", "CALENDAR_FORBIDDEN");
 const invalid = (message: string) => new HttpError(400, message, "CALENDAR_INVALID_DAY");
 const notFound = () => new HttpError(404, "Dia do calendário não encontrado.", "CALENDAR_DAY_NOT_FOUND");
@@ -60,7 +65,7 @@ function snapshotOf(row: CalendarDayRow) {
   };
 }
 
-function yearDto(row: CalendarYearRow, actor: AuthUser) {
+function yearDto(row: CalendarYearRow, canManage: boolean) {
   return {
     year: row.year,
     status: row.status as "DRAFT" | "VALIDATED",
@@ -70,7 +75,7 @@ function yearDto(row: CalendarYearRow, actor: AuthUser) {
     sourceNote: row.sourceNote,
     validatedBy: row.validatedBy,
     validatedAt: row.validatedAt?.toISOString() ?? null,
-    canManage: canManageCalendar(actor),
+    canManage,
   };
 }
 
@@ -130,13 +135,28 @@ async function recordChange(
   }
 }
 
-export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
+export function makeBusinessCalendarUseCases(
+  repository: CalendarRepository,
+  capabilities?: CalendarCapabilityChecker,
+) {
+  async function assertManage(actor: AuthUser) {
+    if (!canManageCalendar(actor)) throw forbiddenManage();
+    if (capabilities && !(await capabilities.hasManageCalendar(actor.id))) throw forbiddenManage();
+  }
+
+  async function manageFlag(actor: AuthUser) {
+    if (!canManageCalendar(actor)) return false;
+    if (capabilities && !(await capabilities.hasManageCalendar(actor.id))) return false;
+    return true;
+  }
+
   return {
     async listYears(actor: AuthUser) {
       if (!canReadCalendar(actor)) {
         throw forbiddenRead();
       }
-      return { data: (await repository.listYears()).map((row) => yearDto(row, actor)) };
+      const canManage = await manageFlag(actor);
+      return { data: (await repository.listYears()).map((row) => yearDto(row, canManage)) };
     },
 
     async getYear(actor: AuthUser, year: number) {
@@ -155,13 +175,11 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
-      return { ...yearDto(row, actor), days: (await repository.listDays(year)).map(dayDto) };
+      return { ...yearDto(row, await manageFlag(actor)), days: (await repository.listDays(year)).map(dayDto) };
     },
 
     async createDay(actor: AuthUser, year: number, input: CreateCalendarDayInput) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       if (yearOf(input.day) !== year) {
         throw invalid("A data informada não pertence ao ano do calendário.");
       }
@@ -194,9 +212,7 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
     },
 
     async updateDay(actor: AuthUser, dayId: string, input: UpdateCalendarDayInput) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       return repository.transaction(async (store) => {
         const current = await store.getDay(dayId);
         if (!current) {
@@ -237,9 +253,7 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
     },
 
     async deleteDay(actor: AuthUser, dayId: string) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       await repository.transaction(async (store) => {
         const current = await store.getDay(dayId);
         if (!current) {
@@ -253,9 +267,7 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
 
     /** Feriados nacionais sugeridos para o ano, com a indicação de quais já estão cadastrados (não grava nada). */
     async suggestNational(actor: AuthUser, year: number) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       const existing = await repository.listDays(year);
       return {
         data: nationalHolidaySuggestions(year).map((item) => ({
@@ -267,9 +279,7 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
 
     /** Cadastra, por ação explícita do ADMIN, os feriados nacionais sugeridos que ainda faltam. */
     async applyNational(actor: AuthUser, year: number) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       return repository.transaction(async (store) => {
         const yearBefore = await store.ensureYear(year);
         const existing = await store.listDays(year);
@@ -306,9 +316,7 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
 
     /** Valida o ano (somente ADMIN): exige as declarações de conferência e os feriados nacionais obrigatórios cadastrados. */
     async validateYear(actor: AuthUser, year: number, input: ValidateCalendarYearInput) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       return repository.transaction(async (store) => {
         const current = await store.ensureYear(year);
         if (current.status === "VALIDATED") {
@@ -336,14 +344,12 @@ export function makeBusinessCalendarUseCases(repository: CalendarRepository) {
           note: null,
           actorId: actor.id,
         });
-        return yearDto(validated, actor);
+        return yearDto(validated, true);
       });
     },
 
     async listChanges(actor: AuthUser, year: number) {
-      if (!canManageCalendar(actor)) {
-        throw forbiddenManage();
-      }
+      await assertManage(actor);
       const rows = await repository.listChanges(year, 200);
       return {
         data: rows.map((row) => ({

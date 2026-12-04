@@ -2,6 +2,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import type { Database } from "../../db/types";
 import { getAuthUser, requireAuth } from "../../lib/session";
+import { makeConfigurationOptionLookup } from "../platform-admin/configuration-option-lookup";
+import { DrizzlePlatformAdminRepository } from "../platform-admin/platform-admin.repository";
 import { makeEapRepos } from "./factories/make-eap-controller";
 import type { EapTransactionRunner } from "./repositories/contracts";
 import {
@@ -33,8 +35,13 @@ const security = [{ cookieAuth: [] }];
 export function makeDeliveryComplianceModule(database: Database) {
   const repos = makeEapRepos(database);
   const runInTransaction: EapTransactionRunner = (fn) => database.transaction((tx) => fn(makeEapRepos(tx)));
+  const configurationOptions = makeConfigurationOptionLookup(new DrizzlePlatformAdminRepository(database));
   const deps = { repos, runInTransaction };
-  return { templates: makeDeliveryChecklistTemplateUseCases(deps), versions: makeDeliveryVersionUseCases(deps), items: makeDeliveryItemUseCases(deps) };
+  return {
+    templates: makeDeliveryChecklistTemplateUseCases(deps),
+    versions: makeDeliveryVersionUseCases(deps),
+    items: makeDeliveryItemUseCases({ ...deps, configurationOptions }),
+  };
 }
 
 export type DeliveryComplianceModule = ReturnType<typeof makeDeliveryComplianceModule>;

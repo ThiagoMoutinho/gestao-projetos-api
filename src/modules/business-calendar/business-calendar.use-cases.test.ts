@@ -31,6 +31,21 @@ async function validatedYear(ctx: ReturnType<typeof setup>, year: number) {
 }
 
 describe("Calendário institucional: permissões", () => {
+  it("ADMIN sem capacidade MANAGE_CALENDAR não altera o calendário", async () => {
+    const repository = new InMemoryCalendarRepository();
+    repository.users.set("admin-1", "Admin");
+    const calendar = makeBusinessCalendarUseCases(repository, {
+      hasManageCalendar: async () => false,
+    });
+    assert.equal((await calendar.getYear(admin, 2026)).canManage, false);
+    await assert.rejects(
+      () => calendar.createDay(admin, 2026, belemAnniversary),
+      rejects(403, "CALENDAR_FORBIDDEN"),
+    );
+    await assert.rejects(() => calendar.applyNational(admin, 2026), rejects(403, "CALENDAR_FORBIDDEN"));
+    await assert.rejects(() => calendar.validateYear(admin, 2026, validation), rejects(403, "CALENDAR_FORBIDDEN"));
+  });
+
   it("o ADMIN gerencia, o PMO só consulta e os demais perfis não acessam", async () => {
     const ctx = setup();
     await ctx.calendar.createDay(admin, 2026, belemAnniversary);

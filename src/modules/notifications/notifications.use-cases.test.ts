@@ -50,6 +50,38 @@ function setup(options: { validated?: number[]; rules?: boolean } = {}) {
 const activation = { cutoff: "2026-11-05", justification: "Início oficial da operação.", confirm: "ATIVAR" as const };
 
 describe("notificações: permissões", () => {
+  it("ADMIN sem capacidade MANAGE_NOTIFICATIONS não altera a configuração", async () => {
+    const notifications = new InMemoryNotificationRepository();
+    notifications.users = [
+      { id: "admin-1", name: "Admin", email: "a@x.test", role: "ADMIN", isActive: true },
+      { id: "pmo-1", name: "PMO", email: "p@x.test", role: "PMO", isActive: true },
+    ];
+    const store = createEapInMemoryStore({
+      users: [makeUser({ id: "admin-1", role: "ADMIN" })],
+      projects: [makeProject({ id: "p1", ownerId: "admin-1" })],
+    });
+    const useCases = makeNotificationUseCases({
+      notifications,
+      eap: makeEapInMemoryRepos(store),
+      loadCalendar: async () => createBusinessCalendar([], new Set([2026])),
+      validatedCalendarYears: async () => new Set([2026]),
+      capabilities: { hasManageNotifications: async () => false },
+    });
+    assert.equal((await useCases.getSettings(admin)).canManage, false);
+    await assert.rejects(
+      () =>
+        useCases.createRule(admin, {
+          kind: "OVERDUE",
+          source: "ROLE",
+          role: "PMO",
+          visibility: "TO",
+          justification: "Sem capacidade nominal.",
+        }),
+      rejects(403, "NOTIFICATIONS_FORBIDDEN"),
+    );
+    await assert.rejects(() => useCases.activate(admin, activation, NOW), rejects(403, "NOTIFICATIONS_FORBIDDEN"));
+  });
+
   it("só o ADMIN altera; o PMO consulta; os demais perfis não acessam a administração", async () => {
     const ctx = setup();
     await ctx.addAllRules();

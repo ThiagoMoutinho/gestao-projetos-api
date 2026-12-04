@@ -21,22 +21,31 @@ export const adminUserSchema = z.object({
 
 export const adminUserListSchema = z.object({ data: z.array(adminUserSchema) });
 
-/** Só o ADMIN consulta, ativa e desativa usuários. */
+/** Perfil ADMIN é pré-requisito; a capacidade nominal MANAGE_USERS é exigida quando o checker é informado. */
 export function canManageUsers(actor: AuthUser) {
   return actor.role === "ADMIN";
 }
 
-const forbidden = () => new HttpError(403, "Somente o ADMIN gerencia usuários.", "USER_ADMIN_FORBIDDEN");
+export type UserAdminCapabilityChecker = {
+  hasManageUsers: (userId: string) => Promise<boolean>;
+};
+
+const forbidden = () => new HttpError(403, "Somente o ADMIN com capacidade MANAGE_USERS gerencia usuários.", "USER_ADMIN_FORBIDDEN");
 const notFound = () => new HttpError(404, "Usuário não encontrado.", "USER_NOT_FOUND");
 
 function toDto(row: AdminUserRow) {
   return { ...row, deactivatedAt: row.deactivatedAt ? row.deactivatedAt.toISOString() : null };
 }
 
-export function makeUserAdminUseCases(repository: UserAdminRepository) {
+export function makeUserAdminUseCases(repository: UserAdminRepository, capabilities?: UserAdminCapabilityChecker) {
+  async function assertManageUsers(actor: AuthUser) {
+    if (!canManageUsers(actor)) throw forbidden();
+    if (capabilities && !(await capabilities.hasManageUsers(actor.id))) throw forbidden();
+  }
+
   return {
     async list(actor: AuthUser) {
-      if (!canManageUsers(actor)) throw forbidden();
+      await assertManageUsers(actor);
       return { data: (await repository.listUsers()).map(toDto) };
     },
 
@@ -45,7 +54,7 @@ export function makeUserAdminUseCases(repository: UserAdminRepository) {
      * como estão. Não desativa a si mesmo nem o último ADMIN ativo.
      */
     async deactivate(actor: AuthUser, userId: string, reason: string, now = new Date()) {
-      if (!canManageUsers(actor)) throw forbidden();
+      await assertManageUsers(actor);
       if (actor.id === userId) {
         throw new HttpError(409, "Você não pode desativar o próprio usuário.", "USER_SELF_DEACTIVATION");
       }
@@ -64,7 +73,7 @@ export function makeUserAdminUseCases(repository: UserAdminRepository) {
     },
 
     async activate(actor: AuthUser, userId: string, reason: string) {
-      if (!canManageUsers(actor)) throw forbidden();
+      await assertManageUsers(actor);
       return repository.transaction(async (store) => {
         const target = await store.getUser(userId);
         if (!target) throw notFound();

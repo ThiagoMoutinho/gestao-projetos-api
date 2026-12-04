@@ -1,4 +1,6 @@
 import type { Database, DbClient } from "../../../db/types";
+import { DrizzlePlatformAdminRepository } from "../../platform-admin/platform-admin.repository";
+import { makeConfigurationOptionLookup } from "../../platform-admin/configuration-option-lookup";
 import { makeProjectsController } from "../projects.controller";
 import type { ProjectRepos, TransactionRunner } from "../repositories/contracts";
 import { DrizzleProjectAuditRepository } from "../repositories/project-audit.repository";
@@ -30,6 +32,7 @@ export function makeProjectRepos(client: DbClient): ProjectRepos {
 
 export function makeProjectsModule(database: Database) {
   const repos = makeProjectRepos(database);
+  const configurationOptions = makeConfigurationOptionLookup(new DrizzlePlatformAdminRepository(database));
 
   const runInTransaction: TransactionRunner = (fn) =>
     database.transaction((tx) => fn(makeProjectRepos(tx)));
@@ -42,7 +45,7 @@ export function makeProjectsModule(database: Database) {
     listMyProjects: makeListMyProjectsUseCase(deps),
     getProject: makeGetProjectUseCase(deps),
     updateProject: makeUpdateProjectUseCase(deps),
-    archiveProject: makeArchiveProjectUseCase(deps),
+    archiveProject: makeArchiveProjectUseCase({ ...deps, configurationOptions }),
     unarchiveProject: makeUnarchiveProjectUseCase(deps),
     transferProjectOwner: makeTransferProjectOwnerUseCase(deps),
     listProjectMembers: makeListProjectMembersUseCase(deps),

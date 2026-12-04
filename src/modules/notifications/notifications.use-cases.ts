@@ -9,7 +9,7 @@ import { deriveSchedulerHealth, LIVE_SECONDS } from "./scheduler-health";
 import type { SchedulerRepository } from "./scheduler.repository";
 import type { ActivateInput, CreateRuleInput, DeactivateInput, UpdateRuleInput } from "./notifications.schema";
 
-/** Só o ADMIN altera a configuração, as regras de destinatários e as ocorrências. */
+/** Só o ADMIN altera a configuração (perfil); a capacidade nominal MANAGE_NOTIFICATIONS é exigida quando o checker é informado. */
 export function canManageNotifications(actor: AuthUser) {
   return actor.role === "ADMIN";
 }
@@ -19,7 +19,12 @@ export function canReadNotificationsAdmin(actor: AuthUser) {
   return actor.role === "ADMIN" || actor.role === "PMO";
 }
 
-const forbiddenManage = () => new HttpError(403, "Somente o ADMIN altera a configuração das notificações.", "NOTIFICATIONS_FORBIDDEN");
+export type NotificationsCapabilityChecker = {
+  hasManageNotifications: (userId: string) => Promise<boolean>;
+};
+
+const forbiddenManage = () =>
+  new HttpError(403, "Somente o ADMIN com capacidade MANAGE_NOTIFICATIONS altera a configuração das notificações.", "NOTIFICATIONS_FORBIDDEN");
 const forbiddenRead = () => new HttpError(403, "Você não tem permissão para consultar a administração das notificações.", "NOTIFICATIONS_FORBIDDEN");
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
@@ -132,8 +137,21 @@ export function decodeCursor(raw: string | undefined): PageCursor | undefined {
   throw new HttpError(400, "Cursor de paginação inválido.", "NOTIFICATIONS_INVALID_CURSOR");
 }
 
-export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: SchedulerRepository }) {
+export function makeNotificationUseCases(
+  deps: GeneratorDeps & { scheduler?: SchedulerRepository; capabilities?: NotificationsCapabilityChecker },
+) {
   const repo: NotificationRepository = deps.notifications;
+
+  async function assertManage(actor: AuthUser) {
+    if (!canManageNotifications(actor)) throw forbiddenManage();
+    if (deps.capabilities && !(await deps.capabilities.hasManageNotifications(actor.id))) throw forbiddenManage();
+  }
+
+  async function manageFlag(actor: AuthUser) {
+    if (!canManageNotifications(actor)) return false;
+    if (deps.capabilities && !(await deps.capabilities.hasManageNotifications(actor.id))) return false;
+    return true;
+  }
 
   async function toRuleDto(rule: RuleRow, users: ReadonlyMap<string, RecipientUser>) {
     return {
@@ -158,12 +176,12 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
         activationEnabled: settings.activationEnabled,
         activationCutoff: settings.activationCutoff,
         activatedAt: iso(settings.activatedAt),
-        canManage: canManageNotifications(actor),
+        canManage: await manageFlag(actor),
       };
     },
 
     async listSettingsChanges(actor: AuthUser) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       const rows = await repo.listSettingsChanges(100);
       return {
         data: rows.map((row) => ({
@@ -184,7 +202,7 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
      * destinatário ativo em TO para cada tipo de aviso e calendário validado para o período inicial da operação.
      */
     async activate(actor: AuthUser, input: ActivateInput, now = new Date()) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       const today = civilDay(now);
       if (!isThursday(input.cutoff)) {
         throw new HttpError(400, "O corte de ativação deve ser uma quinta-feira, início de um ciclo semanal.", "NOTIFICATIONS_CUTOFF_NOT_THURSDAY");
@@ -231,7 +249,7 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
     },
 
     async deactivate(actor: AuthUser, input: DeactivateInput) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       const current = await repo.getSettings();
       if (!current.activationEnabled) {
         throw new HttpError(409, "As notificações já estão desativadas.", "NOTIFICATIONS_ALREADY_INACTIVE");
@@ -253,11 +271,11 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
     async listRules(actor: AuthUser) {
       if (!canReadNotificationsAdmin(actor)) throw forbiddenRead();
       const [rules, users] = await Promise.all([repo.listRules(), usersMap()]);
-      return { data: await Promise.all(rules.map((rule) => toRuleDto(rule, users))), canManage: canManageNotifications(actor) };
+      return { data: await Promise.all(rules.map((rule) => toRuleDto(rule, users))), canManage: await manageFlag(actor) };
     },
 
     async createRule(actor: AuthUser, input: CreateRuleInput) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       if (input.source === "USER") {
         const target = await repo.getUser(input.userId!);
         if (!target) throw new HttpError(404, "Usuário não encontrado.", "NOTIFICATIONS_USER_NOT_FOUND");
@@ -296,7 +314,7 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
     },
 
     async updateRule(actor: AuthUser, id: string, input: UpdateRuleInput) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       const current = await repo.getRule(id);
       if (!current) throw new HttpError(404, "Regra não encontrada.", "NOTIFICATIONS_RULE_NOT_FOUND");
       try {
@@ -392,11 +410,11 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
 
     async listIssues(actor: AuthUser, filter: { open?: boolean; limit: number }) {
       if (!canReadNotificationsAdmin(actor)) throw forbiddenRead();
-      return { data: (await repo.listIssues(filter)).map(toIssue), canManage: canManageNotifications(actor) };
+      return { data: (await repo.listIssues(filter)).map(toIssue), canManage: await manageFlag(actor) };
     },
 
     async resolveIssue(actor: AuthUser, id: string, note: string, now = new Date()) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       const issue = await repo.getIssue(id);
       if (!issue) throw new HttpError(404, "Ocorrência não encontrada.", "NOTIFICATIONS_ISSUE_NOT_FOUND");
       if (issue.resolvedAt) throw new HttpError(409, "A ocorrência já foi resolvida.", "NOTIFICATIONS_ISSUE_RESOLVED");
@@ -454,7 +472,7 @@ export function makeNotificationUseCases(deps: GeneratorDeps & { scheduler?: Sch
 
     /** Simulação pela API (nunca grava avisos, entregas nem ocorrências): só o histórico técnico da execução. */
     async dryRun(actor: AuthUser, input: { cutoff?: string }, now = new Date()) {
-      if (!canManageNotifications(actor)) throw forbiddenManage();
+      await assertManage(actor);
       if (input.cutoff !== undefined && !isThursday(input.cutoff)) {
         throw new HttpError(400, "O corte simulado deve ser uma quinta-feira.", "NOTIFICATIONS_CUTOFF_NOT_THURSDAY");
       }

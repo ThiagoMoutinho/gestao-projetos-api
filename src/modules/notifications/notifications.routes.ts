@@ -5,6 +5,7 @@ import { getAuthUser, requireAuth } from "../../lib/session";
 import { DrizzleCalendarRepository } from "../business-calendar/business-calendar.repository";
 import { loadBusinessCalendar, validatedYears } from "../business-calendar/business-calendar.use-cases";
 import { makeEapRepos } from "../eap/factories/make-eap-controller";
+import { DrizzlePlatformAdminRepository } from "../platform-admin/platform-admin.repository";
 import {
   activateBodySchema,
   changeListSchema,
@@ -54,7 +55,13 @@ export function makeNotificationDeps(database: Database) {
 }
 
 export function makeNotificationsModule(database: Database) {
-  return makeNotificationUseCases(makeNotificationDeps(database));
+  const platform = new DrizzlePlatformAdminRepository(database);
+  return makeNotificationUseCases({
+    ...makeNotificationDeps(database),
+    capabilities: {
+      hasManageNotifications: (userId) => platform.hasCapability(userId, "MANAGE_NOTIFICATIONS"),
+    },
+  });
 }
 
 /**
