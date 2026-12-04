@@ -8,9 +8,11 @@ export * from "./schema/eap";
 export * from "./schema/executive-summary";
 export * from "./schema/notifications";
 export * from "./schema/overview-layout";
+export * from "./schema/project-operations";
 export * from "./schema/project-profile";
 export * from "./schema/projects";
 export * from "./schema/user-admin";
+export * from "./schema/platform-admin";
 
 export const users = pgTable("users", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),

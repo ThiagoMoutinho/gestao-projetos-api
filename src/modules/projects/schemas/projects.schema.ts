@@ -12,6 +12,9 @@ export const projectStatusSchema = z.enum([
   "SUSPENSO",
 ]);
 
+export const projectOperationalStateSchema = z.enum(["NORMAL", "PAUSADO", "PARALISADO"]);
+export type ProjectOperationalState = z.infer<typeof projectOperationalStateSchema>;
+
 export const projectMemberRoleSchema = z.enum([
   "DONO_PROJETO",
   "GESTOR",
@@ -67,20 +70,18 @@ export const updateProjectMemberBodySchema = z.object({
   functionId: z.string().min(1).nullable().optional().describe("Função do catálogo; omitida, mantém a atual quando o acesso continua Observador."),
 });
 
-/** Categorias padronizadas do motivo de arquivamento. */
-export const projectArchiveReasonSchema = z.enum([
-  "CONCLUIDO_ADMINISTRATIVAMENTE",
-  "CANCELADO_DECISAO_INSTITUCIONAL",
-  "DESCONTINUADO",
-  "SUBSTITUIDO_POR_OUTRA_INICIATIVA",
-  "OUTRO",
-]);
+/**
+ * Código estável do motivo de arquivamento (catálogo PROJECT_ARCHIVE_REASON).
+ * Membership e atividade são validados no use case — não há mais enum fechado aqui.
+ */
+export const projectArchiveReasonSchema = z.string().trim().min(2).max(80);
 
 export type ProjectArchiveReason = z.infer<typeof projectArchiveReasonSchema>;
 
 /**
  * Body do arquivamento: motivo e justificativa detalhada obrigatórios.
- * Com "OUTRO", a descrição específica também é obrigatória.
+ * Com código OUTRO (estrutural), a descrição específica também é obrigatória no schema;
+ * demais regras de catálogo ficam no use case.
  */
 export const archiveProjectBodySchema = z
   .object({
@@ -129,6 +130,9 @@ export const projectSchema = z.object({
   pmoGlpiTicketId: z.string().nullable(),
   ownerId: z.string(),
   status: projectStatusSchema,
+  operationalState: projectOperationalStateSchema.describe(
+    "Estado operacional (NORMAL / PAUSADO / PARALISADO), independente da saúde/prazo.",
+  ),
   baselineStartAt: z.string().nullable().describe("Início do planejamento original."),
   baselineEndAt: z.string().nullable().describe("Término do planejamento original."),
   plannedStartAt: z.string().nullable().describe("Início planejado vigente."),
@@ -140,7 +144,11 @@ export const projectSchema = z.object({
     .describe("Dados do usuário de archived_by; null se não arquivado ou usuário inexistente."),
   archiveReason: projectArchiveReasonSchema
     .nullable()
-    .describe("Categoria do motivo; null em arquivamentos anteriores à obrigatoriedade."),
+    .describe("Código do motivo (catálogo); null em arquivamentos anteriores à obrigatoriedade."),
+  archiveReasonLabel: z
+    .string()
+    .nullable()
+    .describe("Snapshot do rótulo no arquivamento; null no legado sem backfill."),
   archiveJustification: z
     .string()
     .nullable()
@@ -160,6 +168,7 @@ export const projectArchiveResponseSchema = z.object({
   archivedAt: z.string(),
   archivedBy: z.string(),
   archiveReason: projectArchiveReasonSchema,
+  archiveReasonLabel: z.string(),
   archiveJustification: z.string(),
   archiveOtherDescription: z.string().nullable(),
 });

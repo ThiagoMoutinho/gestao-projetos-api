@@ -274,6 +274,48 @@
       "when": 1795800000000,
       "tag": "0038_project_member_role_patrocinador",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796050000000,
+      "tag": "0039_project_operational_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796060000000,
+      "tag": "0040_operational_evidence_and_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796070000000,
+      "tag": "0041_operational_resolution_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796080000000,
+      "tag": "0042_platform_admin_configuration",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796090000000,
+      "tag": "0043_catalog_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796100000000,
+      "tag": "0044_delivery_evidence_and_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,7 @@ export type InMemoryStore = {
 
 /** Projeto sem planejamento definido (datas vigentes e linha de base vazias) e não arquivado. */
 export const noPlan = {
+  operationalState: "NORMAL" as const,
   baselineStartAt: null,
   baselineEndAt: null,
   plannedStartAt: null,
@@ -38,6 +39,7 @@ export const noPlan = {
   archivedBy: null,
   archivedAt: null,
   archiveReason: null,
+  archiveReasonLabel: null,
   archiveJustification: null,
   archiveOtherDescription: null,
   lastRestoredBy: null,

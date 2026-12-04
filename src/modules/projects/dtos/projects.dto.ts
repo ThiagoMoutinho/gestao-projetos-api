@@ -45,6 +45,8 @@ export type ProjectDto = {
   pmoGlpiTicketId: string | null;
   ownerId: string;
   status: ProjectRow["status"];
+  /** Estado operacional vigente (NORMAL / PAUSADO / PARALISADO), independente da saúde. */
+  operationalState: ProjectRow["operationalState"];
   baselineStartAt: string | null;
   baselineEndAt: string | null;
   plannedStartAt: string | null;
@@ -59,6 +61,7 @@ export type ProjectDto = {
   archivedByUser: UserSummaryDto | null;
   /** Null = arquivamento legado (antes da justificativa obrigatória) ou nunca arquivado com motivo. */
   archiveReason: ProjectArchiveReason | null;
+  archiveReasonLabel: string | null;
   archiveJustification: string | null;
   archiveOtherDescription: string | null;
   lastRestoredAt: string | null;
@@ -72,12 +75,13 @@ export type ProjectArchiveDto = {
   archivedAt: string;
   archivedBy: string;
   archiveReason: ProjectArchiveReason;
+  archiveReasonLabel: string;
   archiveJustification: string;
   archiveOtherDescription: string | null;
 };
 
 export type ArchiveProjectInput = {
-  reason: ProjectArchiveReason;
+  reason: string;
   justification: string;
   otherDescription?: string;
 };
@@ -126,6 +130,7 @@ export function toProjectDto(row: ProjectRow, archivedByUser: UserRow | null = n
     pmoGlpiTicketId: row.pmoGlpiTicketId,
     ownerId: row.ownerId,
     status: row.status,
+    operationalState: row.operationalState,
     baselineStartAt: row.baselineStartAt?.toISOString() ?? null,
     baselineEndAt: row.baselineEndAt?.toISOString() ?? null,
     plannedStartAt: row.plannedStartAt?.toISOString() ?? null,
@@ -134,6 +139,7 @@ export function toProjectDto(row: ProjectRow, archivedByUser: UserRow | null = n
     archivedBy: row.archivedBy ?? null,
     archivedByUser: archivedByUser ? toUserSummary(archivedByUser) : null,
     archiveReason: (row.archiveReason as ProjectArchiveReason | null) ?? null,
+    archiveReasonLabel: row.archiveReasonLabel ?? null,
     archiveJustification: row.archiveJustification ?? null,
     archiveOtherDescription: row.archiveOtherDescription ?? null,
     lastRestoredAt: row.lastRestoredAt?.toISOString() ?? null,

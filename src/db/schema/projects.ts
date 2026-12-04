@@ -23,6 +23,16 @@ export const projectStatusEnum = pgEnum("project_status", [
   "SUSPENSO",
 ]);
 
+/**
+ * Estado operacional — independente da saúde/prazo (CRITICO, EM_ATENCAO etc.).
+ * SUSPENSO em `status` é legado; a fonte vigente de suspensão formal é PAUSADO.
+ */
+export const projectOperationalStateEnum = pgEnum("project_operational_state", [
+  "NORMAL",
+  "PAUSADO",
+  "PARALISADO",
+]);
+
 export const projectMemberRoleEnum = pgEnum("project_member_role", [
   "DONO_PROJETO",
   "GESTOR",
@@ -47,6 +57,11 @@ export const projects = pgTable(
       .notNull()
       .references(() => user.id),
     status: projectStatusEnum("status").default("NAO_INICIADO").notNull(),
+    /**
+     * Estado operacional (NORMAL / PAUSADO / PARALISADO), independente da saúde/prazo.
+     * SUSPENSO em `status` é legado; a fonte vigente de suspensão formal é PAUSADO.
+     */
+    operationalState: projectOperationalStateEnum("operational_state").default("NORMAL").notNull(),
     /** Planejamento original, gravado na primeira definição e nunca sobrescrito por reprogramação. */
     baselineStartAt: timestamp("baseline_start_at"),
     baselineEndAt: timestamp("baseline_end_at"),
@@ -60,6 +75,8 @@ export const projects = pgTable(
      * obrigatoriedade ficam sem motivo inventado. Não é limpa no desarquivo (preservação).
      */
     archiveReason: text("archive_reason"),
+    /** Snapshot do rótulo do motivo no arquivamento (preserva histórico se o catálogo mudar). */
+    archiveReasonLabel: text("archive_reason_label"),
     archiveJustification: text("archive_justification"),
     /** Só preenchido quando o motivo é OUTRO; nulo nos demais casos e no legado. */
     archiveOtherDescription: text("archive_other_description"),
@@ -98,14 +115,8 @@ export const projects = pgTable(
         (${table.archiveReason} IS NULL AND ${table.archiveJustification} IS NULL AND ${table.archiveOtherDescription} IS NULL)
         OR (
           ${table.archiveReason} IS NOT NULL
+          AND length(btrim(${table.archiveReason})) > 0
           AND ${table.archiveJustification} IS NOT NULL
-          AND ${table.archiveReason} IN (
-            'CONCLUIDO_ADMINISTRATIVAMENTE',
-            'CANCELADO_DECISAO_INSTITUCIONAL',
-            'DESCONTINUADO',
-            'SUBSTITUIDO_POR_OUTRA_INICIATIVA',
-            'OUTRO'
-          )
           AND (
             (${table.archiveReason} = 'OUTRO' AND ${table.archiveOtherDescription} IS NOT NULL)
             OR (${table.archiveReason} <> 'OUTRO' AND ${table.archiveOtherDescription} IS NULL)

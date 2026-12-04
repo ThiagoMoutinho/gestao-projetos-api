@@ -21,6 +21,7 @@ export type ProjectUpdateRecord = {
   pmoGlpiTicketId?: string | null;
   ownerId?: string;
   status?: ProjectRow["status"];
+  operationalState?: ProjectRow["operationalState"];
   baselineStartAt?: Date | null;
   baselineEndAt?: Date | null;
   plannedStartAt?: Date | null;
@@ -28,6 +29,7 @@ export type ProjectUpdateRecord = {
   archivedBy?: string | null;
   archivedAt?: Date | null;
   archiveReason?: string | null;
+  archiveReasonLabel?: string | null;
   archiveJustification?: string | null;
   archiveOtherDescription?: string | null;
   lastRestoredBy?: string | null;

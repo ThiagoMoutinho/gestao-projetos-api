@@ -18,10 +18,13 @@ import { makeDeliveryComplianceModule, makeDeliveryComplianceRoutes } from "./mo
 import { makeEapRoutes } from "./modules/eap/eap.routes";
 import { makeEapModule } from "./modules/eap/factories/make-eap-controller";
 import { makeProjectsModule } from "./modules/projects/factories/make-projects-controller";
+import { makeOperationalModule } from "./modules/projects/operational/make-operational-module";
+import { makeOperationalRoutes } from "./modules/projects/operational/operational.routes";
 import { makeBusinessCalendarModule, makeBusinessCalendarRoutes } from "./modules/business-calendar/business-calendar.routes";
 import { makeNotificationsModule, makeNotificationsRoutes } from "./modules/notifications/notifications.routes";
 import { makeNotificationSchedulerPlugin } from "./modules/notifications/scheduler.plugin";
 import { makeUserAdminModule, makeUserAdminRoutes } from "./modules/user-admin/user-admin.routes";
+import { makePlatformAdminModule, makePlatformAdminRoutes } from "./modules/platform-admin/platform-admin.routes";
 import { makeInstitutionalModule } from "./modules/institutional/factories/make-institutional-module";
 import { makeInstitutionalRoutes } from "./modules/institutional/institutional.routes";
 import { makeOverviewLayoutModule, makeOverviewLayoutRoutes } from "./modules/overview-layout/overview-layout.routes";
@@ -196,6 +199,7 @@ export async function buildApp() {
 
   const projectsController = makeProjectsModule(db);
   await app.register(makeProjectsRoutes(projectsController));
+  await app.register(makeOperationalRoutes(makeOperationalModule(db)));
 
   const eapController = makeEapModule(db);
   await app.register(makeEapRoutes(eapController));
@@ -209,6 +213,7 @@ export async function buildApp() {
   await app.register(makeBusinessCalendarRoutes(makeBusinessCalendarModule(db)));
   await app.register(makeNotificationsRoutes(makeNotificationsModule(db)));
   await app.register(makeUserAdminRoutes(makeUserAdminModule(db)));
+  await app.register(makePlatformAdminRoutes(makePlatformAdminModule(db)));
   // Desligado por padrão (NOTIFICATIONS_SCHEDULER_IN_API=on para ligar); nunca depende de um terminal aberto.
   await app.register(makeNotificationSchedulerPlugin(db));
 
