@@ -78,6 +78,8 @@ export type EapInMemoryStore = ProjectStore & {
   scheduleRequests: EapScheduleRequestRef[];
   impediments: EapImpedimentRow[];
   evidences: EapEvidenceRow[];
+  /** Mapa id → projectId para evidências de episódio operacional (testes). */
+  operationalEpisodeProjects?: Record<string, string>;
   auditLogs: EapAuditLogRow[];
   executiveSummaries: ExecutiveSummaryValidationRow[];
   deliveryCompliance: DeliveryComplianceState;
@@ -608,6 +610,9 @@ class InMemoryEapEvidencesRepository implements EapEvidencesRepository {
         null
       );
     }
+    if (row.operationalEpisodeId) {
+      return this.store.operationalEpisodeProjects?.[row.operationalEpisodeId] ?? null;
+    }
     return null;
   }
 
@@ -625,6 +630,9 @@ class InMemoryEapEvidencesRepository implements EapEvidencesRepository {
       return false;
     }
     if (filter.scheduleRequestId && row.scheduleRequestId !== filter.scheduleRequestId) {
+      return false;
+    }
+    if (filter.operationalEpisodeId && row.operationalEpisodeId !== filter.operationalEpisodeId) {
       return false;
     }
     return true;
@@ -651,6 +659,7 @@ class InMemoryEapEvidencesRepository implements EapEvidencesRepository {
     const row: EapEvidenceRow = {
       projectId: null,
       projectResultId: null,
+      operationalEpisodeId: null,
       kind: null,
       ticketNumber: null,
       ...data,

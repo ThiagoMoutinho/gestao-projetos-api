@@ -9,9 +9,10 @@ export async function assertEvidenceParentInProject(
   parent: {
     [Key in keyof Pick<
       CreateEvidenceInput,
-      "phaseId" | "taskId" | "milestoneId" | "scheduleRequestId"
+      "phaseId" | "taskId" | "milestoneId" | "scheduleRequestId" | "operationalEpisodeId"
     >]?: string | null;
   },
+  findOperationalEpisode?: (id: string) => Promise<{ projectId: string } | null>,
 ): Promise<EapEvidenceParentAccess | null> {
   if (parent.phaseId) {
     const phase = await repos.phases.findById(parent.phaseId);
@@ -42,6 +43,15 @@ export async function assertEvidenceParentInProject(
   if (parent.scheduleRequestId) {
     const request = await repos.scheduleRequests.findById(parent.scheduleRequestId);
     if (!request || request.projectId !== projectId) {
+      throw evidenceParentNotFoundError();
+    }
+  }
+
+  if (parent.operationalEpisodeId) {
+    const episode = findOperationalEpisode
+      ? await findOperationalEpisode(parent.operationalEpisodeId)
+      : null;
+    if (!episode || episode.projectId !== projectId) {
       throw evidenceParentNotFoundError();
     }
   }

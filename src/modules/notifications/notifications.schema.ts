@@ -9,7 +9,7 @@ const civilDaySchema = z
 
 const justificationSchema = z.string().trim().min(5, "Informe a justificativa.").max(1000);
 
-export const notificationKindSchema = z.enum(["PREVENTIVE", "OVERDUE", "ESCALATION"]);
+export const notificationKindSchema = z.enum(["PREVENTIVE", "OVERDUE", "ESCALATION", "OPERATIONAL"]);
 
 export const notificationErrorResponses = {
   400: errorResponseSchema,

@@ -75,7 +75,7 @@ export const notificationRecipientRules = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [
-    check("notification_recipient_rules_kind_chk", sql`${table.kind} IN ('PREVENTIVE', 'OVERDUE', 'ESCALATION')`),
+    check("notification_recipient_rules_kind_chk", sql`${table.kind} IN ('PREVENTIVE', 'OVERDUE', 'ESCALATION', 'OPERATIONAL')`),
     check("notification_recipient_rules_source_chk", sql`${table.source} IN ('ROLE', 'USER')`),
     check("notification_recipient_rules_visibility_chk", sql`${table.visibility} IN ('TO', 'CC')`),
     check("notification_recipient_rules_role_chk", sql`${table.role} IS NULL OR ${table.role} IN ('PMO', 'ADMIN')`),
@@ -152,7 +152,7 @@ export const executiveFollowupNotifications = pgTable(
     resolvedRunId: text("resolved_run_id").references(() => notificationRuns.id, { onDelete: "restrict" }),
   },
   (table) => [
-    check("executive_followup_notifications_kind_chk", sql`${table.kind} IN ('PREVENTIVE', 'OVERDUE', 'ESCALATION')`),
+    check("executive_followup_notifications_kind_chk", sql`${table.kind} IN ('PREVENTIVE', 'OVERDUE', 'ESCALATION', 'OPERATIONAL')`),
     check("executive_followup_notifications_sequence_chk", sql`${table.kind} <> 'ESCALATION' OR ${table.sequenceStart} IS NOT NULL`),
     check(
       "executive_followup_notifications_resolution_chk",

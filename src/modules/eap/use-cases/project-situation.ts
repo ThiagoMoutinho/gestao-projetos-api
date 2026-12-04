@@ -3,6 +3,10 @@ import type { EapMilestoneRow } from "../dtos/eap-milestones.dto";
 import type { EapPhaseRow } from "../dtos/eap-phases.dto";
 import type { EapTaskRow } from "../dtos/eap-tasks.dto";
 import type { EapRepos } from "../repositories/contracts";
+import {
+  effectiveDelayDays,
+  type OperationalState,
+} from "../../projects/operational/operational-state";
 import { eapDelays } from "./eap-delay";
 import { calculatedPhaseStatus } from "./eap-status";
 
@@ -50,6 +54,10 @@ export const CRITICAL_DELAY_DAYS = 5;
  */
 export function projectSituation(input: {
   projectStatus: string;
+  /** Estado operacional vigente; pausa congela o crescimento do atraso. */
+  operationalState?: OperationalState;
+  /** Snapshot do atraso no início da pausa ativa (preserva atraso prévio). */
+  frozenDelayDaysSnapshot?: number | null;
   /** Alterações manuais da situação do projeto, registradas no histórico. */
   statusHistory: ReadonlyArray<{ to: string; createdAt: Date }>;
   phases: ReadonlyArray<EapPhaseRow>;
@@ -58,6 +66,7 @@ export function projectSituation(input: {
   deliveries: ReadonlyArray<Pick<EapMilestoneDeliveryRow, "milestoneId" | "submittedAt">>;
   now?: Date;
 }): ProjectSituation {
+  const operationalState = input.operationalState ?? "NORMAL";
   const latestChange = [...input.statusHistory].sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0];
   const decided = latestChange?.to === input.projectStatus ? latestChange.to : null;
   const formalDecision: ProjectSituation["formalDecision"] =
@@ -65,10 +74,15 @@ export function projectSituation(input: {
       ? { status: decided, decidedAt: latestChange.createdAt.toISOString() }
       : null;
 
-  // Atraso: regra única do sistema (eap-delay.ts), a mesma do Resumo executivo, do Planejamento e do monitoramento de prazos.
+  // Atraso: regra única do sistema (eap-delay.ts). Em PAUSADO, congela no snapshot e não cresce.
   const delays = eapDelays({ phases: input.phases, tasks: input.tasks, milestones: input.milestones, deliveries: input.deliveries, now: input.now });
-  const { delayDays, undatedDeliveries } = delays;
-  const delayedItems = delays.items.length;
+  const delayDays = effectiveDelayDays({
+    operationalState,
+    rawDelayDays: delays.delayDays,
+    frozenDelayDaysSnapshot: input.frozenDelayDaysSnapshot ?? null,
+  });
+  const undatedDeliveries = delays.undatedDeliveries;
+  const delayedItems = delayDays > 0 ? delays.items.length : 0;
   const pendingValidation = input.milestones.filter((milestone) => milestone.status === "ENTREGUE").length;
 
   const allPhasesConcluded =
@@ -85,8 +99,10 @@ export function projectSituation(input: {
     input.milestones.some((milestone) => milestone.status !== "PENDENTE") ||
     input.phases.some((phase) => phase.actualStartAt !== null);
 
+  // PAUSADO (operacional) e SUSPENSO (legado) têm a mesma prioridade de situação calculada.
+  // PARALISADO não sobrescreve a saúde — o atraso continua classificando CRITICO/EM_ATENCAO.
   const status: ProjectSituationStatus =
-    formalDecision?.status === "SUSPENSO"
+    operationalState === "PAUSADO" || formalDecision?.status === "SUSPENSO"
       ? "SUSPENSO"
       : formalDecision?.status === "CONCLUIDO" && allPhasesConcluded
         ? "CONCLUIDO"

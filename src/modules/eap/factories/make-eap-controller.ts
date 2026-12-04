@@ -1,4 +1,5 @@
 import type { Database, DbClient } from "../../../db/types";
+import { DrizzleOperationalEpisodesRepository } from "../../projects/operational/operational.repository";
 import { DrizzleProjectMembersRepository } from "../../projects/repositories/project-members.repository";
 import { DrizzleProjectsRepository } from "../../projects/repositories/projects.repository";
 import { DrizzleUsersRepository } from "../../projects/repositories/users.repository";
@@ -90,6 +91,11 @@ export function makeEapModule(database: Database) {
     database.transaction((tx) => fn(makeEapRepos(tx)));
 
   const deps = { repos, runInTransaction };
+  const findOperationalEpisode = async (id: string) => {
+    const episode = await new DrizzleOperationalEpisodesRepository(database).findById(id);
+    return episode ? { projectId: episode.projectId } : null;
+  };
+  const evidenceDeps = { ...deps, findOperationalEpisode };
 
   return makeEapController({
     listPhases: makeListPhasesUseCase(deps),
@@ -125,7 +131,7 @@ export function makeEapModule(database: Database) {
     reorderMilestones: makeReorderMilestonesUseCase(deps),
     listEvidences: makeListEvidencesUseCase(deps),
     getEvidence: makeGetEvidenceUseCase(deps),
-    createEvidence: makeCreateEvidenceUseCase(deps),
+    createEvidence: makeCreateEvidenceUseCase(evidenceDeps),
     updateEvidence: makeUpdateEvidenceUseCase(deps),
     listAudit: makeListAuditUseCase(deps),
     reschedule: makeRescheduleUseCase(deps),

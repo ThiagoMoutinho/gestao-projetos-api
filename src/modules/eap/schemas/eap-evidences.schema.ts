@@ -32,10 +32,16 @@ function parentCount(value: {
   milestoneId?: string;
   scheduleRequestId?: string;
   projectLevel?: true;
+  operationalEpisodeId?: string;
 }) {
-  return [value.phaseId, value.taskId, value.milestoneId, value.scheduleRequestId, value.projectLevel].filter(
-    (item) => item != null,
-  ).length;
+  return [
+    value.phaseId,
+    value.taskId,
+    value.milestoneId,
+    value.scheduleRequestId,
+    value.projectLevel,
+    value.operationalEpisodeId,
+  ].filter((item) => item != null).length;
 }
 
 export const evidenceParamsSchema = z.object({
@@ -49,6 +55,7 @@ export const listEvidencesQuerySchema = z
     taskId: z.string().min(1).optional(),
     milestoneId: z.string().min(1).optional(),
     scheduleRequestId: z.string().min(1).optional(),
+    operationalEpisodeId: z.string().min(1).optional(),
   })
   .strict()
   .refine((value) => parentCount(value) <= 1, {
@@ -68,11 +75,13 @@ export const createEvidenceBodySchema = z
     scheduleRequestId: z.string().min(1).optional(),
     /** Evidência ou referência vinculada diretamente ao projeto (ex.: documento no SharePoint). */
     projectLevel: z.literal(true).optional(),
+    /** Evidência anexada a episódio de pausa ou paralisação. */
+    operationalEpisodeId: z.string().min(1).optional(),
   })
   .strict()
   .refine((value) => parentCount(value) === 1, {
     message:
-      "Informe exatamente um vínculo: projeto, fase, tarefa, marco ou solicitação de reprogramação.",
+      "Informe exatamente um vínculo: projeto, fase, tarefa, marco, solicitação de reprogramação ou episódio operacional.",
   })
   .refine((value) => value.kind !== "GLPI_TICKET" || value.ticketNumber !== undefined, {
     message: "Informe o número do chamado GLPI.",
@@ -111,6 +120,7 @@ export const eapEvidenceSchema = z.object({
   scheduleRequestId: z.string().nullable(),
   projectId: z.string().nullable(),
   projectResultId: z.string().nullable(),
+  operationalEpisodeId: z.string().nullable(),
   title: z.string(),
   url: z.string(),
   kind: evidenceKindSchema.nullable(),

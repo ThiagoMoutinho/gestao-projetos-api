@@ -243,6 +243,7 @@ export type EvidenceParentFilter = {
   taskId?: string;
   milestoneId?: string;
   scheduleRequestId?: string;
+  operationalEpisodeId?: string;
 };
 
 export type NewEapEvidenceRecord = {
@@ -255,6 +256,8 @@ export type NewEapEvidenceRecord = {
   projectId?: string | null;
   /** Evidência de um resultado do projeto (comprovação de resultado alcançado). */
   projectResultId?: string | null;
+  /** Evidência anexada a episódio de pausa ou paralisação. */
+  operationalEpisodeId?: string | null;
   /** Evidência anexada pelo homologador na decisão já nasce vinculada (e travada) à rodada. */
   deliveryId?: string | null;
   title: string;

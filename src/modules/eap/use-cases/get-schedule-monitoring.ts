@@ -231,6 +231,7 @@ export function makeGetScheduleMonitoringUseCase(deps: { repos: EapRepos }) {
 
     const situation = projectSituation({
       projectStatus: project.status,
+      operationalState: project.operationalState,
       statusHistory: formalStatusHistory(statusChanges),
       phases,
       tasks,
@@ -243,6 +244,7 @@ export function makeGetScheduleMonitoringUseCase(deps: { repos: EapRepos }) {
       situation,
       deadlineSituation: deadlineSituation({
         situationStatus: situation.status,
+        operationalState: project.operationalState,
         projectPlannedEndAt: project.plannedEndAt,
         phases,
         tasks,

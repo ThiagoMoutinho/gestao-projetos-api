@@ -26,6 +26,12 @@ import {
 } from "../eap/eap.authorization";
 import { canEditInstitutional, canValidateInstitutional, canValidateResults } from "../institutional/institutional.authorization";
 import {
+  canApprovePause,
+  canRegisterParalysis,
+  canRequestPause,
+  canResumeFromPause,
+} from "../projects/operational/operational.authorization";
+import {
   canAssignProjectOwner,
   canCreateProject,
   canListAllProjects,
@@ -60,6 +66,10 @@ export const PROJECT_PERMISSIONS = [
   "VALIDATE_EXECUTIVE_SUMMARY",
   "MANAGE_DELIVERY_TEMPLATES",
   "SUBMIT_DELIVERY",
+  "REQUEST_PAUSE",
+  "APPROVE_PAUSE",
+  "REGISTER_PARALYSIS",
+  "RESUME_PAUSE",
 ] as const;
 
 export type ProjectPermission = (typeof PROJECT_PERMISSIONS)[number];
@@ -95,6 +105,10 @@ export function resolveProjectPermissions(context: ProjectAccessContext): Permis
     VALIDATE_EXECUTIVE_SUMMARY: canValidateExecutiveSummary(context),
     MANAGE_DELIVERY_TEMPLATES: canManageDeliveryTemplates(context.globalRole),
     SUBMIT_DELIVERY: canSubmitDeliveryDocuments(context),
+    REQUEST_PAUSE: canRequestPause(context),
+    APPROVE_PAUSE: canApprovePause(context),
+    REGISTER_PARALYSIS: canRegisterParalysis(context),
+    RESUME_PAUSE: canResumeFromPause(context),
   };
 }
 
@@ -123,6 +137,10 @@ export const WRITE_PERMISSIONS = [
   "VALIDATE_EXECUTIVE_SUMMARY",
   "MANAGE_DELIVERY_TEMPLATES",
   "SUBMIT_DELIVERY",
+  "REQUEST_PAUSE",
+  "APPROVE_PAUSE",
+  "REGISTER_PARALYSIS",
+  "RESUME_PAUSE",
 ] as const satisfies readonly ProjectPermission[];
 
 /** Papéis de projeto tipicamente somente consulta. */

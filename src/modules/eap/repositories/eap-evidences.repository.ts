@@ -1,7 +1,15 @@
 import { and, asc, eq, isNull, lte, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { eapEvidences, eapMilestones, eapPhases, eapScheduleRequests, eapTasks, projectResults } from "../../../db/schema";
+import {
+  eapEvidences,
+  eapMilestones,
+  eapPhases,
+  eapScheduleRequests,
+  eapTasks,
+  projectOperationalEpisodes,
+  projectResults,
+} from "../../../db/schema";
 import type { DbClient } from "../../../db/types";
 import type {
   EapEvidencesRepository,
@@ -25,6 +33,7 @@ export class DrizzleEapEvidencesRepository implements EapEvidencesRepository {
       eq(eapScheduleRequests.projectId, projectId),
       eq(eapEvidences.projectId, projectId),
       eq(projectResults.projectId, projectId),
+      eq(projectOperationalEpisodes.projectId, projectId),
     );
   }
 
@@ -45,6 +54,9 @@ export class DrizzleEapEvidencesRepository implements EapEvidencesRepository {
     if (filter.scheduleRequestId) {
       conditions.push(eq(eapEvidences.scheduleRequestId, filter.scheduleRequestId));
     }
+    if (filter.operationalEpisodeId) {
+      conditions.push(eq(eapEvidences.operationalEpisodeId, filter.operationalEpisodeId));
+    }
 
     return this.client
       .select({ evidence: eapEvidences })
@@ -56,6 +68,10 @@ export class DrizzleEapEvidencesRepository implements EapEvidencesRepository {
       .leftJoin(milestonePhases, eq(eapMilestones.phaseId, milestonePhases.id))
       .leftJoin(eapScheduleRequests, eq(eapEvidences.scheduleRequestId, eapScheduleRequests.id))
       .leftJoin(projectResults, eq(eapEvidences.projectResultId, projectResults.id))
+      .leftJoin(
+        projectOperationalEpisodes,
+        eq(eapEvidences.operationalEpisodeId, projectOperationalEpisodes.id),
+      )
       .where(and(...conditions))
       .orderBy(asc(eapEvidences.createdAt), asc(eapEvidences.title));
   }

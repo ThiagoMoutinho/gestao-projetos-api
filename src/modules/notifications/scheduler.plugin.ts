@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 
 import type { Database } from "../../db/types";
+import { notifyUpcomingPauseReviews } from "../projects/operational/operational-notifications";
+import { promotePauseReviews } from "../projects/operational/promote-pause-reviews";
 import { NotificationScheduler, readSchedulerConfig, type SchedulerLogger } from "./notification-scheduler";
 import { makeNotificationDeps } from "./notifications.routes";
 import { DrizzleSchedulerRepository } from "./scheduler.repository";
@@ -8,7 +10,8 @@ import { DrizzleSchedulerRepository } from "./scheduler.repository";
 /** Monta o agendador com as dependências reais (usado pelo plugin da API e pelo processo dedicado). */
 export function createNotificationScheduler(database: Database, mode: "PLUGIN" | "WORKER", logger?: SchedulerLogger, env: NodeJS.ProcessEnv = process.env) {
   const { config, warnings } = readSchedulerConfig(env);
-  for (const warning of warnings) (logger ?? console).warn(warning);
+  const log = logger ?? console;
+  for (const warning of warnings) log.warn(warning);
   const deps = makeNotificationDeps(database);
   return new NotificationScheduler({
     mode,
@@ -17,6 +20,16 @@ export function createNotificationScheduler(database: Database, mode: "PLUGIN" |
     notifications: deps.notifications,
     generator: deps,
     logger,
+    /** Independente do ciclo semanal: promove revisões vencidas e avisa as próximas. */
+    afterTick: async (now) => {
+      try {
+        const promoted = await promotePauseReviews(database, now);
+        const upcoming = await notifyUpcomingPauseReviews(database, { now });
+        log.info("revisões de pausa processadas", { ...promoted, upcomingNotified: upcoming });
+      } catch (error) {
+        log.warn("falha ao processar revisões de pausa", { error: String(error) });
+      }
+    },
   });
 }
 

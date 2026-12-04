@@ -6,10 +6,15 @@ import { escalationDueDay, escalationOf, type ExecutiveFollowUpCore } from "../e
  * Regras puras das notificações do acompanhamento semanal (sem banco e sem relógio próprio): quais avisos são devidos,
  * quando, para quem e quando uma pendência se resolve. O motor de estados é o da Etapa 3.2; aqui só se decide o aviso.
  */
-export type NotificationKind = "PREVENTIVE" | "OVERDUE" | "ESCALATION";
+export type NotificationKind = "PREVENTIVE" | "OVERDUE" | "ESCALATION" | "OPERATIONAL";
 export type ResolutionReason = "VALIDATED" | "PROJECT_SUSPENDED" | "PROJECT_CONCLUDED" | "CYCLE_EXPIRED";
 
-export const NOTIFICATION_KINDS: ReadonlyArray<NotificationKind> = ["PREVENTIVE", "OVERDUE", "ESCALATION"];
+/** Ciclo semanal — OPERATIONAL fica fora (eventos pontuais de pausa/paralisação). */
+export const NOTIFICATION_KINDS: ReadonlyArray<Exclude<NotificationKind, "OPERATIONAL">> = [
+  "PREVENTIVE",
+  "OVERDUE",
+  "ESCALATION",
+];
 
 /** Aviso preventivo: terça-feira do ciclo (5 dias depois da quinta-feira de início), às 9h de Belém. */
 const PREVENTIVE_OFFSET_DAYS = 5;

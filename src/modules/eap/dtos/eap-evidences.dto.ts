@@ -16,6 +16,8 @@ export type CreateEvidenceInput = {
   milestoneId?: string;
   scheduleRequestId?: string;
   projectLevel?: true;
+  /** Evidência anexada a um episódio de pausa ou paralisação. */
+  operationalEpisodeId?: string;
 };
 
 export type UpdateEvidenceInput = {
@@ -30,6 +32,7 @@ export type ListEvidencesQuery = {
   taskId?: string;
   milestoneId?: string;
   scheduleRequestId?: string;
+  operationalEpisodeId?: string;
 };
 
 export type EapEvidenceDto = {
@@ -40,6 +43,7 @@ export type EapEvidenceDto = {
   scheduleRequestId: string | null;
   projectId: string | null;
   projectResultId: string | null;
+  operationalEpisodeId: string | null;
   title: string;
   url: string;
   kind: EvidenceKind | null;
@@ -58,6 +62,7 @@ export function toEapEvidenceDto(row: EapEvidenceRow): EapEvidenceDto {
     scheduleRequestId: row.scheduleRequestId,
     projectId: row.projectId,
     projectResultId: row.projectResultId,
+    operationalEpisodeId: row.operationalEpisodeId,
     title: row.title,
     url: row.url,
     kind: row.kind as EvidenceKind | null,

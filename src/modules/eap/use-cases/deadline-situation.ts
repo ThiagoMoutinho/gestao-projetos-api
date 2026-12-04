@@ -47,6 +47,8 @@ const UNEVALUATED_INDICATORS: UnevaluatedDeadlineIndicator[] = ["DEPENDENCIES", 
  */
 export function deadlineSituation(input: {
   situationStatus: ProjectSituation["status"];
+  /** Pausa formal congela a classificação; paralisação não. */
+  operationalState?: "NORMAL" | "PAUSADO" | "PARALISADO";
   projectPlannedEndAt: Date | null;
   phases: ReadonlyArray<Pick<EapPhaseRow, "id" | "status">>;
   tasks: ReadonlyArray<EapTaskRow>;
@@ -101,8 +103,12 @@ export function deadlineSituation(input: {
   const projectOverdue = input.projectPlannedEndAt !== null && civilDayKey(input.projectPlannedEndAt) < today;
   const overdueCommitments = input.delays.items.length + (projectOverdue ? 1 : 0);
 
+  // Pausa formal (operacional PAUSADO ou legado SUSPENSO): congela classificação de prazo.
+  // Paralisação NÃO entra aqui — o prazo continua correndo.
+  const paused =
+    input.operationalState === "PAUSADO" || input.situationStatus === "SUSPENSO";
   const status: DeadlineSituationStatus | null =
-    input.situationStatus === "SUSPENSO"
+    paused
       ? null
       : input.situationStatus === "CONCLUIDO"
         ? "CONCLUIDO"

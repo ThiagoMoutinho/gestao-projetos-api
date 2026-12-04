@@ -93,6 +93,8 @@ export type SchedulerDeps = {
   generator: GeneratorDeps;
   /** Injetáveis para teste. */
   run?: (deps: GeneratorDeps, options: Parameters<typeof runNotificationGenerator>[1]) => Promise<GeneratorResult>;
+  /** Rodado após cada tick que obteve a reserva (ex.: promoção de revisão de pausa). */
+  afterTick?: (now: Date) => Promise<void>;
   clock?: () => Date;
   logger?: SchedulerLogger;
 };
@@ -247,6 +249,13 @@ export class NotificationScheduler {
       this.logger.error("não foi possível registrar o resultado do tick", { status, error: String(caught) });
     }
     if (counters) await this.handleFailureIssue(counters, error, now);
+    if (this.deps.afterTick) {
+      try {
+        await this.deps.afterTick(now);
+      } catch (caught) {
+        this.logger.warn("afterTick falhou", { error: String(caught) });
+      }
+    }
     return { status, runId, summary, error };
   }
 

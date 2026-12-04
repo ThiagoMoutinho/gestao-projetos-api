@@ -8,6 +8,7 @@ import { assertCanRegisterEvidenceOn, assertCanView, evidenceKindError, loadProj
 export function makeCreateEvidenceUseCase(deps: {
   repos: EapRepos;
   runInTransaction: EapTransactionRunner;
+  findOperationalEpisode?: (id: string) => Promise<{ projectId: string } | null>;
 }) {
   return async function createEvidence(
     actor: AuthUser,
@@ -16,7 +17,12 @@ export function makeCreateEvidenceUseCase(deps: {
   ) {
     const { context } = await loadProjectAccess(deps.repos, actor, projectId);
     assertCanView(context);
-    const parent = await assertEvidenceParentInProject(deps.repos, projectId, input);
+    const parent = await assertEvidenceParentInProject(
+      deps.repos,
+      projectId,
+      input,
+      deps.findOperationalEpisode,
+    );
     assertCanRegisterEvidenceOn(context, parent);
 
     const isTicket = input.kind === "GLPI_TICKET";
@@ -27,7 +33,12 @@ export function makeCreateEvidenceUseCase(deps: {
     }
 
     const created = await deps.runInTransaction(async (txRepos) => {
-      await assertEvidenceParentInProject(txRepos, projectId, input);
+      await assertEvidenceParentInProject(
+        txRepos,
+        projectId,
+        input,
+        deps.findOperationalEpisode,
+      );
 
       const evidence = await txRepos.evidences.create({
         id: crypto.randomUUID(),
@@ -36,6 +47,7 @@ export function makeCreateEvidenceUseCase(deps: {
         milestoneId: input.milestoneId ?? null,
         scheduleRequestId: input.scheduleRequestId ?? null,
         projectId: input.projectLevel ? projectId : null,
+        operationalEpisodeId: input.operationalEpisodeId ?? null,
         title,
         url: input.url,
         kind: input.kind ?? null,
@@ -56,6 +68,7 @@ export function makeCreateEvidenceUseCase(deps: {
           milestoneId: evidence.milestoneId,
           scheduleRequestId: evidence.scheduleRequestId,
           projectId: evidence.projectId,
+          operationalEpisodeId: evidence.operationalEpisodeId,
           title: evidence.title,
           url: evidence.url,
           kind: evidence.kind,

@@ -16,6 +16,7 @@ import {
 
 import { user } from "./auth-schema";
 import { projectDeliveryVersions } from "./delivery-compliance";
+import { projectOperationalEpisodes } from "./project-operations";
 import { projectResults } from "./project-profile";
 import { projects } from "./projects";
 
@@ -526,6 +527,10 @@ export const eapEvidences = pgTable(
     projectId: text("project_id").references(() => projects.id, { onDelete: "cascade" }),
     /** Evidência de um resultado do projeto (comprovação de resultado alcançado). */
     projectResultId: text("project_result_id").references((): AnyPgColumn => projectResults.id, { onDelete: "cascade" }),
+    /** Evidência vinculada a um episódio de pausa ou paralisação. */
+    operationalEpisodeId: text("operational_episode_id").references(() => projectOperationalEpisodes.id, {
+      onDelete: "cascade",
+    }),
     title: text("title").notNull(),
     url: text("url").notNull(),
     /** Tipo da evidência (DOCUMENT, MINUTES, REPORT, GLPI_TICKET, OTHER). Nulo = registro anterior à classificação ("Sem classificação"). */
@@ -548,6 +553,7 @@ export const eapEvidences = pgTable(
     index("eap_evidences_schedule_request_id_idx").on(table.scheduleRequestId),
     index("eap_evidences_project_id_idx").on(table.projectId),
     index("eap_evidences_project_result_id_idx").on(table.projectResultId),
+    index("eap_evidences_operational_episode_id_idx").on(table.operationalEpisodeId),
     check(
       "eap_evidences_kind_chk",
       sql`${table.kind} IS NULL OR ${table.kind} IN ('DOCUMENT', 'MINUTES', 'REPORT', 'GLPI_TICKET', 'OTHER')`,
@@ -566,6 +572,7 @@ export const eapEvidences = pgTable(
         + (CASE WHEN ${table.scheduleRequestId} IS NULL THEN 0 ELSE 1 END)
         + (CASE WHEN ${table.projectId} IS NULL THEN 0 ELSE 1 END)
         + (CASE WHEN ${table.projectResultId} IS NULL THEN 0 ELSE 1 END)
+        + (CASE WHEN ${table.operationalEpisodeId} IS NULL THEN 0 ELSE 1 END)
       ) = 1`,
     ),
   ],
