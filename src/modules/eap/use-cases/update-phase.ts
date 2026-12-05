@@ -2,6 +2,7 @@ import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
 import type { UpdatePhaseInput } from "../dtos/eap-phases.dto";
 import type { EapRepos, EapTransactionRunner } from "../repositories/contracts";
+import { EAP_PRIORITY_LABELS } from "../schemas/eap-tasks.schema";
 import { civilDayKey } from "./eap-status";
 import { presentPhase, syncPhaseStatus } from "./phase-rollup";
 import {
@@ -94,11 +95,13 @@ export function makeUpdatePhaseUseCase(deps: {
     }
 
     const completionCriteria = normalizeOptionalText(input.completionCriteria);
+    const priorityChanged = input.priority !== undefined && input.priority !== current.priority;
     const hasFieldChanges =
       input.name !== undefined ||
       input.description !== undefined ||
       input.responsibleId !== undefined ||
-      completionCriteria !== undefined;
+      completionCriteria !== undefined ||
+      input.priority !== undefined;
     // Fase concluída fica somente leitura; volta a ser editável quando algum item reabre a execução.
     if (current.status === "CONCLUIDA" && (hasFieldChanges || suspending)) {
       throw concludedItemLockedError("fase");
@@ -113,6 +116,7 @@ export function makeUpdatePhaseUseCase(deps: {
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.responsibleId !== undefined ? { responsibleId: input.responsibleId } : {}),
           ...(completionCriteria !== undefined ? { completionCriteria } : {}),
+          ...(input.priority !== undefined ? { priority: input.priority } : {}),
           updatedBy: actor.id,
           updatedAt: new Date(),
         });
@@ -127,12 +131,16 @@ export function makeUpdatePhaseUseCase(deps: {
           entityType: "PHASE",
           entityId: updated.id,
           action: "UPDATE",
-          summary: `Fase "${updated.name}" atualizada.`,
+          summary: priorityChanged
+            ? `Prioridade da fase "${updated.name}" alterada de ${EAP_PRIORITY_LABELS[current.priority]} para ${EAP_PRIORITY_LABELS[updated.priority]}.`
+            : `Fase "${updated.name}" atualizada.`,
           payload: {
             name: input.name,
             description: input.description,
             responsibleId: input.responsibleId,
             completionCriteria,
+            priority: priorityChanged ? updated.priority : undefined,
+            previousPriority: priorityChanged ? current.priority : undefined,
           },
           actorId: actor.id,
         });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { errorResponseSchema } from "../../../lib/http-error";
+import { eapTaskPrioritySchema } from "./eap-tasks.schema";
 
 export const eapPhaseStatusSchema = z.enum([
   "NAO_INICIADA",
@@ -30,6 +31,7 @@ export const createPhaseBodySchema = z
       .min(1, "Designe o responsável pela fase.")
       .describe("Responsável pela fase, obrigatório na criação: participante do projeto."),
     completionCriteria: z.string().trim().max(4000).nullable().optional(),
+    priority: eapTaskPrioritySchema.optional().describe("Padrão: NORMAL."),
   })
   .strict()
   .describe("As datas da fase não são informadas: são calculadas pelas tarefas e marcos vinculados.");
@@ -58,6 +60,7 @@ export const updatePhaseBodySchema = z
       .describe("Obrigatória (mín. 10 caracteres) para suspender a fase ou corrigir suas datas reais."),
     responsibleId: z.string().min(1).nullable().optional(),
     completionCriteria: z.string().trim().max(4000).nullable().optional(),
+    priority: eapTaskPrioritySchema.optional(),
     actualStartAt: isoDateTimeSchema
       .nullable()
       .optional()
@@ -94,6 +97,7 @@ export const eapPhaseSchema = z.object({
   status: eapPhaseStatusSchema,
   responsibleId: z.string().nullable(),
   completionCriteria: z.string().nullable(),
+  priority: eapTaskPrioritySchema,
   baselineStartAt: z.string().nullable(),
   baselineEndAt: z.string().nullable(),
   plannedStartAt: z.string().nullable(),

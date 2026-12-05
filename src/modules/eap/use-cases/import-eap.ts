@@ -330,6 +330,7 @@ export function makeImportEapUseCase(deps: { repos: EapRepos; runInTransaction: 
           status: "NAO_INICIADA",
           responsibleId: phase.responsible.id,
           completionCriteria: text(phase.row.completionCriteria),
+          priority: "NORMAL",
           plannedStartAt: phase.plan.startAt,
           plannedEndAt: phase.plan.endAt,
           baselineStartAt: phase.plan.startAt,

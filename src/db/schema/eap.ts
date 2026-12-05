@@ -142,6 +142,8 @@ export const eapPhases = pgTable(
     actualEndAt: timestamp("actual_end_at"),
     responsibleId: text("responsible_id").references(() => user.id),
     completionCriteria: text("completion_criteria"),
+    /** Mesmo catálogo das tarefas (`eap_task_priority`); padrão NORMAL. */
+    priority: eapTaskPriorityEnum("priority").default("NORMAL").notNull(),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id),
@@ -192,7 +194,7 @@ export const eapTasks = pgTable(
     status: eapTaskStatusEnum("status").default("NAO_INICIADA").notNull(),
     progressPercent: integer("progress_percent").default(0).notNull(),
     weight: integer("weight").default(1).notNull(),
-    /** Classificação exclusiva das tarefas; fases e marcos não têm prioridade. */
+    /** Catálogo compartilhado com fases (`eap_task_priority`); padrão NORMAL. */
     priority: eapTaskPriorityEnum("priority").default("NORMAL").notNull(),
     baselineStartAt: timestamp("baseline_start_at"),
     baselineEndAt: timestamp("baseline_end_at"),

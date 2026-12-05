@@ -12,7 +12,15 @@ export const eapTaskStatusSchema = z.enum([
 
 export type EapTaskStatus = z.infer<typeof eapTaskStatusSchema>;
 
+/** Catálogo único de prioridade da EAP (tarefas, fases e marcos). */
 export const eapTaskPrioritySchema = z.enum(["CRITICA", "ALTA", "NORMAL", "BAIXA"]);
+
+export const EAP_PRIORITY_LABELS = {
+  CRITICA: "Crítica",
+  ALTA: "Alta",
+  NORMAL: "Normal",
+  BAIXA: "Baixa",
+} as const;
 
 const isoDateTimeSchema = z
   .string()

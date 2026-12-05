@@ -219,6 +219,7 @@ export function makeDuplicatePhaseUseCase(deps: { repos: EapRepos; runInTransact
         status: "NAO_INICIADA",
         responsibleId: source.responsibleId,
         completionCriteria: source.completionCriteria,
+        priority: source.priority,
         // As datas da fase são calculadas pelas tarefas e marcos (syncPhaseStatus), como na criação.
         plannedStartAt: null,
         plannedEndAt: null,
@@ -234,7 +235,12 @@ export function makeDuplicatePhaseUseCase(deps: { repos: EapRepos; runInTransact
         entityId: phase.id,
         action: "CREATE",
         summary: `Fase "${phase.name}" criada por duplicação de "${source.name}".`,
-        payload: { sortOrder: phase.sortOrder, responsibleId: phase.responsibleId, duplicatedFromId: source.id },
+        payload: {
+          sortOrder: phase.sortOrder,
+          responsibleId: phase.responsibleId,
+          priority: phase.priority,
+          duplicatedFromId: source.id,
+        },
         actorId: actor.id,
       });
 

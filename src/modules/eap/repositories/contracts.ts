@@ -24,6 +24,7 @@ export type NewEapPhaseRecord = {
   status: EapPhaseRow["status"];
   responsibleId: string | null;
   completionCriteria: string | null;
+  priority: EapPhaseRow["priority"];
   baselineStartAt: Date | null;
   baselineEndAt: Date | null;
   plannedStartAt: Date | null;
@@ -38,6 +39,7 @@ export type EapPhaseUpdateRecord = {
   status?: EapPhaseRow["status"];
   responsibleId?: string | null;
   completionCriteria?: string | null;
+  priority?: EapPhaseRow["priority"];
   sortOrder?: number;
   baselineStartAt?: Date | null;
   baselineEndAt?: Date | null;

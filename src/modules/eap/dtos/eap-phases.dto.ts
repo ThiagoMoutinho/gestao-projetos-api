@@ -12,6 +12,7 @@ export type CreatePhaseInput = {
   sortOrder?: number;
   responsibleId?: string | null;
   completionCriteria?: string | null;
+  priority?: EapPhaseRow["priority"];
 };
 
 export type UpdatePhaseInput = {
@@ -22,6 +23,7 @@ export type UpdatePhaseInput = {
   justification?: string | null;
   responsibleId?: string | null;
   completionCriteria?: string | null;
+  priority?: EapPhaseRow["priority"];
   /** Correção explícita das datas reais registradas; exige justificativa. */
   actualStartAt?: string | null;
   actualEndAt?: string | null;
@@ -41,6 +43,7 @@ export type EapPhaseDto = {
   status: EapPhaseRow["status"];
   responsibleId: string | null;
   completionCriteria: string | null;
+  priority: EapPhaseRow["priority"];
   baselineStartAt: string | null;
   baselineEndAt: string | null;
   plannedStartAt: string | null;
@@ -83,6 +86,7 @@ export function toEapPhaseDto(row: EapPhaseRow, rollup: PhaseRollup): EapPhaseDt
     status: row.status,
     responsibleId: row.responsibleId,
     completionCriteria: row.completionCriteria,
+    priority: row.priority,
     baselineStartAt: toIso(row.baselineStartAt),
     baselineEndAt: toIso(row.baselineEndAt),
     // Planejamento: o gravado na fase (muda só por reprogramação). Consolidado: o que os itens indicam.

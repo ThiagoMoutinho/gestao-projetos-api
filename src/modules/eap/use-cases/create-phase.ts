@@ -50,6 +50,7 @@ export function makeCreatePhaseUseCase(deps: {
           status: "NAO_INICIADA",
           responsibleId,
           completionCriteria,
+          priority: input.priority ?? "NORMAL",
           // As datas da fase são calculadas pelas tarefas e marcos (syncPhaseStatus).
           plannedStartAt: null,
           plannedEndAt: null,
@@ -70,6 +71,7 @@ export function makeCreatePhaseUseCase(deps: {
             sortOrder: phase.sortOrder,
             responsibleId: phase.responsibleId,
             completionCriteria: phase.completionCriteria,
+            priority: phase.priority,
           },
           actorId: actor.id,
         });

@@ -2,6 +2,7 @@ import type { AuthUser } from "../../../lib/session";
 import type { UpdateTaskInput } from "../dtos/eap-tasks.dto";
 import { toEapTaskDto } from "../dtos/eap-tasks.dto";
 import type { EapRepos, EapTransactionRunner } from "../repositories/contracts";
+import { EAP_PRIORITY_LABELS } from "../schemas/eap-tasks.schema";
 import { calculatedTaskStatus } from "./eap-status";
 import { syncPhaseStatus } from "./phase-rollup";
 import {
@@ -15,8 +16,6 @@ import {
   loadTaskInPhase,
   taskNotFoundError,
 } from "./shared";
-
-const PRIORITY_LABELS = { CRITICA: "Crítica", ALTA: "Alta", NORMAL: "Normal", BAIXA: "Baixa" } as const;
 
 export function makeUpdateTaskUseCase(deps: {
   repos: EapRepos;
@@ -79,7 +78,7 @@ export function makeUpdateTaskUseCase(deps: {
         entityId: updated.id,
         action: "UPDATE",
         summary: priorityChanged
-          ? `Prioridade da tarefa "${updated.title}" alterada de ${PRIORITY_LABELS[current.priority]} para ${PRIORITY_LABELS[updated.priority]}.`
+          ? `Prioridade da tarefa "${updated.title}" alterada de ${EAP_PRIORITY_LABELS[current.priority]} para ${EAP_PRIORITY_LABELS[updated.priority]}.`
           : `Tarefa "${updated.title}" atualizada.`,
         payload: {
           kind: "STRUCTURE",
