@@ -102,6 +102,13 @@ describe("UpdatePhase", () => {
     assert.equal(updated.baselineStartAt, created.baselineStartAt);
     assert.equal(updated.baselineEndAt, created.baselineEndAt);
     assert.equal(store.auditLogs.at(-1)?.action, "UPDATE");
+    assert.equal(
+      store.auditLogs.at(-1)?.summary,
+      "Nome da fase alterado.",
+    );
+    assert.deepEqual((store.auditLogs.at(-1)?.payload as { fieldChanges?: unknown[] }).fieldChanges, [
+      { field: "name", label: "Nome", previous: '"Fase 1"', next: '"Fase 1 revisada"' },
+    ]);
   });
 
   it("rejeita no schema PATCH com baseline ou planned_*", () => {

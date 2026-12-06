@@ -66,8 +66,9 @@ describe("Prioridade da fase", () => {
     const audit = store.auditLogs.at(-1);
     assert.equal(audit?.action, "UPDATE");
     assert.match(audit?.summary ?? "", /de Normal para Alta/);
-    assert.equal((audit?.payload as { previousPriority?: string }).previousPriority, "NORMAL");
-    assert.equal((audit?.payload as { priority?: string }).priority, "ALTA");
+    assert.deepEqual((audit?.payload as { fieldChanges?: unknown[] }).fieldChanges, [
+      { field: "priority", label: "Prioridade", previous: "Normal", next: "Alta" },
+    ]);
   });
 
   it("valida os valores aceitos na criação e na edição", () => {

@@ -62,6 +62,15 @@ export const eapAuditEventKindSchema = z.enum([
 
 export type EapAuditEventKind = z.infer<typeof eapAuditEventKindSchema>;
 
+export const eapAuditFieldChangeSchema = z.object({
+  /** Código estável do campo (ex.: name, title, priority). */
+  field: z.string().min(1),
+  /** Rótulo de apresentação em português. */
+  label: z.string().min(1),
+  previous: z.string(),
+  next: z.string(),
+});
+
 export const eapAuditDetailsSchema = z.object({
   kind: eapAuditEventKindSchema,
   automatic: z.boolean(),
@@ -91,6 +100,8 @@ export const eapAuditDetailsSchema = z.object({
       next: z.string().nullable(),
     }),
   ),
+  /** Alterações estruturais (edição de fase/tarefa/marco); vazio em eventos legados. */
+  fieldChanges: z.array(eapAuditFieldChangeSchema),
   correction: z.boolean(),
 });
 

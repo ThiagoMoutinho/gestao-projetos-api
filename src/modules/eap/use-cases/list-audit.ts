@@ -70,14 +70,22 @@ export function makeListAuditUseCase(deps: { repos: EapRepos }) {
     }
     await assertEntityInProject(deps.repos, projectId, query);
 
+    const limit = query.limit ?? DEFAULT_LIMIT;
     const rows = await deps.repos.audit.listByEntity({
       projectId,
       entityType: query.entityType,
       entityId: query.entityId,
       includeEvidences: true,
-      limit: query.limit ?? DEFAULT_LIMIT,
+      // Fase: busca a mais para compensar o filtro do rollup automático sem reduzir o limite pedido.
+      limit: query.entityType === "PHASE" ? Math.min(100, limit * 3) : limit,
     });
 
-    return { data: rows.map(toEapAuditEntryDto) };
+    const data = rows.map(toEapAuditEntryDto);
+    if (query.entityType !== "PHASE") {
+      return { data };
+    }
+
+    // Só oculta rollup automático na apresentação; os registros seguem na auditoria.
+    return { data: data.filter((row) => !row.details.automatic).slice(0, limit) };
   };
 }

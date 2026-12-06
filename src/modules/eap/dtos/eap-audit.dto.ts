@@ -30,6 +30,7 @@ export type EapAuditDetailsDto = {
   fromOwnerName: string | null;
   toOwnerName: string | null;
   actualDates: EapAuditActualDateChange[];
+  fieldChanges: EapAuditFieldChange[];
   correction: boolean;
 };
 
@@ -37,6 +38,13 @@ export type EapAuditActualDateChange = {
   field: "START" | "END";
   previous: string | null;
   next: string | null;
+};
+
+export type EapAuditFieldChange = {
+  field: string;
+  label: string;
+  previous: string;
+  next: string;
 };
 
 export type EapAuditEntryDto = {
@@ -140,6 +148,25 @@ function actualDateChanges(payload: Record<string, unknown>): EapAuditActualDate
   });
 }
 
+/** Alterações estruturais tipadas; registros antigos sem o array retornam lista vazia. */
+function fieldChanges(payload: Record<string, unknown>): EapAuditFieldChange[] {
+  if (!Array.isArray(payload.fieldChanges)) {
+    return [];
+  }
+  return payload.fieldChanges.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return [];
+    }
+    const row = item as Record<string, unknown>;
+    const field = typeof row.field === "string" && row.field.trim() ? row.field.trim() : null;
+    const label = typeof row.label === "string" && row.label.trim() ? row.label.trim() : null;
+    if (!field || !label || typeof row.previous !== "string" || typeof row.next !== "string") {
+      return [];
+    }
+    return [{ field, label, previous: row.previous, next: row.next }];
+  });
+}
+
 /** Expõe apenas campos reconhecidos do payload; o restante da auditoria não sai da API. */
 export function toEapAuditDetails(row: EapAuditEntryRow): EapAuditDetailsDto {
   const payload =
@@ -180,6 +207,7 @@ export function toEapAuditDetails(row: EapAuditEntryRow): EapAuditDetailsDto {
     fromOwnerName: ownership ? text(payload, "fromOwnerName") : null,
     toOwnerName: ownership ? text(payload, "toOwnerName") : null,
     actualDates: datesKind ? actualDateChanges(payload) : [],
+    fieldChanges: fieldChanges(payload),
     correction: datesKind && Array.isArray(payload.correctedFields) && payload.correctedFields.length > 0,
   };
 }

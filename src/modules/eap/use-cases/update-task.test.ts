@@ -64,6 +64,14 @@ describe("UpdateTask", () => {
     assert.equal(updated.baselineStartAt, created.baselineStartAt);
     assert.equal(store.auditLogs.at(-1)?.action, "UPDATE");
     assert.equal((store.auditLogs.at(-1)?.payload as { kind?: string }).kind, "STRUCTURE");
+    assert.equal(
+      store.auditLogs.at(-1)?.summary,
+      'Tarefa "Tarefa 1 revisada" atualizada (2 campos).',
+    );
+    assert.deepEqual((store.auditLogs.at(-1)?.payload as { fieldChanges?: unknown[] }).fieldChanges, [
+      { field: "title", label: "Título", previous: '"Tarefa 1"', next: '"Tarefa 1 revisada"' },
+      { field: "weight", label: "Peso", previous: "1", next: "3" },
+    ]);
   });
 
   it("impede FORNECEDOR de editar a estrutura e recusa tarefa de outra fase", async () => {

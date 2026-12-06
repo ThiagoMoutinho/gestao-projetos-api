@@ -66,8 +66,9 @@ describe("Prioridade da tarefa", () => {
     const audit = store.auditLogs.at(-1);
     assert.equal(audit?.action, "UPDATE");
     assert.match(audit?.summary ?? "", /de Normal para Alta/);
-    assert.equal((audit?.payload as { previousPriority?: string }).previousPriority, "NORMAL");
-    assert.equal((audit?.payload as { priority?: string }).priority, "ALTA");
+    assert.deepEqual((audit?.payload as { fieldChanges?: unknown[] }).fieldChanges, [
+      { field: "priority", label: "Prioridade", previous: "Normal", next: "Alta" },
+    ]);
   });
 
   it("não registra mudança de prioridade quando o valor é o mesmo e preserva o restante da tarefa", async () => {
@@ -82,8 +83,11 @@ describe("Prioridade da tarefa", () => {
     assert.equal(updated.priority, "NORMAL");
     assert.equal(updated.title, "Tarefa revisada");
     assert.equal(updated.plannedStartAt, task.plannedStartAt);
-    const payload = store.auditLogs.at(-1)?.payload as { previousPriority?: string };
-    assert.equal(payload.previousPriority, undefined);
+    const payload = store.auditLogs.at(-1)?.payload as { fieldChanges?: Array<{ field: string }> };
+    assert.deepEqual(
+      payload.fieldChanges?.map((change) => change.field),
+      ["title"],
+    );
   });
 
   it("mantém a regra de permissão: fornecedor não altera a prioridade", async () => {

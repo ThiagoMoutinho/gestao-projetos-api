@@ -14,6 +14,15 @@ import {
   loadProjectAccess,
   milestoneNotFoundError,
 } from "./shared";
+import {
+  auditPersonLabel,
+  auditText,
+  pushChange,
+  pushPersonChange,
+  structureUpdatePayload,
+  structureUpdateSummary,
+  type StructureFieldChange,
+} from "./structure-update-audit";
 
 export function makeUpdateMilestoneUseCase(deps: {
   repos: EapRepos;
@@ -45,12 +54,52 @@ export function makeUpdateMilestoneUseCase(deps: {
       );
     }
 
+    const changes: StructureFieldChange[] = [];
+    if (input.title !== undefined) {
+      pushChange(changes, "title", auditText(current.title), auditText(input.title));
+    }
+    if (input.description !== undefined) {
+      pushChange(changes, "description", auditText(current.description), auditText(input.description));
+    }
+    if (input.presenterId !== undefined) {
+      pushPersonChange(
+        changes,
+        "presenterId",
+        current.presenterId,
+        input.presenterId,
+        await auditPersonLabel(deps.repos, current.presenterId, "não designado"),
+        await auditPersonLabel(deps.repos, input.presenterId, "não designado"),
+      );
+    }
+    if (input.reviewerId !== undefined) {
+      pushPersonChange(
+        changes,
+        "reviewerId",
+        current.reviewerId,
+        input.reviewerId,
+        await auditPersonLabel(deps.repos, current.reviewerId, "gestão do projeto (padrão)"),
+        await auditPersonLabel(deps.repos, input.reviewerId, "gestão do projeto (padrão)"),
+      );
+    }
+
+    // Sem diferença efetiva: responde o estado atual sem gravar UPDATE nem histórico.
+    if (changes.length === 0) {
+      return toEapMilestoneDto(current);
+    }
+
     return deps.runInTransaction(async (txRepos) => {
       const updated = await txRepos.milestones.update(milestoneId, phaseId, {
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.reviewerId !== undefined ? { reviewerId: input.reviewerId } : {}),
-        ...(input.presenterId !== undefined ? { presenterId: input.presenterId } : {}),
+        ...(input.title !== undefined && input.title !== current.title ? { title: input.title } : {}),
+        ...(input.description !== undefined &&
+        auditText(input.description) !== auditText(current.description)
+          ? { description: input.description }
+          : {}),
+        ...(input.reviewerId !== undefined && input.reviewerId !== current.reviewerId
+          ? { reviewerId: input.reviewerId }
+          : {}),
+        ...(input.presenterId !== undefined && input.presenterId !== current.presenterId
+          ? { presenterId: input.presenterId }
+          : {}),
         updatedBy: actor.id,
         updatedAt: new Date(),
       });
@@ -65,18 +114,8 @@ export function makeUpdateMilestoneUseCase(deps: {
         entityType: "MILESTONE",
         entityId: updated.id,
         action: "UPDATE",
-        summary: `Marco "${updated.title}" atualizado.`,
-        payload: {
-          kind: "STRUCTURE",
-          title: input.title,
-          description: input.description,
-          ...(input.reviewerId !== undefined
-            ? { reviewerId: input.reviewerId, previousReviewerId: current.reviewerId }
-            : {}),
-          ...(input.presenterId !== undefined
-            ? { presenterId: input.presenterId, previousPresenterId: current.presenterId }
-            : {}),
-        },
+        summary: structureUpdateSummary("marco", updated.title, changes),
+        payload: structureUpdatePayload(changes),
         actorId: actor.id,
       });
 

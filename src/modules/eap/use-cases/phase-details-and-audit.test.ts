@@ -88,10 +88,28 @@ describe("Fase: responsável e critério de conclusão", () => {
     assert.equal(cleared.responsibleId, null);
     assert.equal(cleared.completionCriteria, null);
 
-    const audit = ctx.store.auditLogs.filter((row) => row.entityId === phase.id);
-    const payload = audit.at(-2)?.payload as Record<string, unknown> | null | undefined;
-    assert.equal(payload?.responsibleId, "owner-1");
-    assert.equal(payload?.completionCriteria, "Aceite formal do gestor.");
+    const structure = ctx.store.auditLogs.filter(
+      (row) =>
+        row.entityId === phase.id &&
+        row.action === "UPDATE" &&
+        (row.payload as { kind?: string } | null)?.kind === "STRUCTURE",
+    );
+    // Penúltimo STRUCTURE: troca de responsável e critério (o último limpa os dois).
+    const firstEdit = structure.at(-2)?.payload as {
+      fieldChanges?: Array<{ field: string; previous: string; next: string }>;
+    };
+    assert.deepEqual(
+      firstEdit?.fieldChanges?.map((change) => change.field),
+      ["responsibleId", "completionCriteria"],
+    );
+    assert.equal(
+      firstEdit?.fieldChanges?.find((change) => change.field === "completionCriteria")?.previous,
+      '"Todas as entregas homologadas."',
+    );
+    assert.equal(
+      firstEdit?.fieldChanges?.find((change) => change.field === "completionCriteria")?.next,
+      '"Aceite formal do gestor."',
+    );
   });
 
   it("rejeita responsável sem vínculo com o projeto", async () => {

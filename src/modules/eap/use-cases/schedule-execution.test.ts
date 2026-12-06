@@ -766,10 +766,13 @@ describe("Apresentador e gestor validador do marco", () => {
     ctx.store.users.push(makeUser({ id: "owner-1", role: "GESTOR" }));
     await ctx.updateMilestone(pmo, "project-1", ctx.phase.id, milestone.id, { presenterId: "owner-1" });
     const entry = ctx.store.auditLogs.findLast((log) => log.entityId === milestone.id && log.action === "UPDATE");
-    assert.deepEqual(
-      [(entry?.payload as { previousPresenterId?: string }).previousPresenterId, (entry?.payload as { presenterId?: string }).presenterId],
-      ["forn-1", "owner-1"],
-    );
+    const changes = (entry?.payload as { fieldChanges?: Array<{ field: string; previous: string; next: string }> })
+      ?.fieldChanges;
+    assert.equal(changes?.length, 1);
+    assert.equal(changes?.[0]?.field, "presenterId");
+    assert.equal(changes?.[0]?.label, "Apresentador");
+    // Mesmo com nomes iguais no seed, a troca de id gera o evento.
+    assert.ok(changes?.[0]);
   });
 });
 

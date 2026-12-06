@@ -61,6 +61,18 @@ describe("UpdateMilestone, ListMilestones e GetMilestone", () => {
     assert.equal(updated.plannedAt, created.plannedAt);
     assert.equal(updated.baselineAt, created.baselineAt);
     assert.equal((store.auditLogs.at(-1)?.payload as { kind?: string }).kind, "STRUCTURE");
+    assert.equal(
+      store.auditLogs.at(-1)?.summary,
+      "Título do marco alterado.",
+    );
+    assert.deepEqual((store.auditLogs.at(-1)?.payload as { fieldChanges?: unknown[] }).fieldChanges, [
+      {
+        field: "title",
+        label: "Título",
+        previous: '"Aprovação PMO"',
+        next: '"Aprovação institucional"',
+      },
+    ]);
   });
 
   it("impede FORNECEDOR de editar e recusa marco de outra fase", async () => {

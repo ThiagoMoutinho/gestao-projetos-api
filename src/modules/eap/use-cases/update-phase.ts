@@ -20,6 +20,15 @@ import {
   parseOptionalDate,
   phaseNotFoundError,
 } from "./shared";
+import {
+  auditPersonLabel,
+  auditText,
+  pushChange,
+  pushPersonChange,
+  structureUpdatePayload,
+  structureUpdateSummary,
+  type StructureFieldChange,
+} from "./structure-update-audit";
 
 export function makeUpdatePhaseUseCase(deps: {
   repos: EapRepos;
@@ -95,55 +104,92 @@ export function makeUpdatePhaseUseCase(deps: {
     }
 
     const completionCriteria = normalizeOptionalText(input.completionCriteria);
-    const priorityChanged = input.priority !== undefined && input.priority !== current.priority;
-    const hasFieldChanges =
+    const structureTouched =
       input.name !== undefined ||
       input.description !== undefined ||
       input.responsibleId !== undefined ||
       completionCriteria !== undefined ||
       input.priority !== undefined;
     // Fase concluída fica somente leitura; volta a ser editável quando algum item reabre a execução.
-    if (current.status === "CONCLUIDA" && (hasFieldChanges || suspending)) {
+    if (current.status === "CONCLUIDA" && (structureTouched || suspending)) {
       throw concludedItemLockedError("fase");
     }
 
     return deps.runInTransaction(async (txRepos) => {
       let updated = current;
 
-      if (hasFieldChanges) {
-        const changed = await txRepos.phases.update(phaseId, projectId, {
-          ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.responsibleId !== undefined ? { responsibleId: input.responsibleId } : {}),
-          ...(completionCriteria !== undefined ? { completionCriteria } : {}),
-          ...(input.priority !== undefined ? { priority: input.priority } : {}),
-          updatedBy: actor.id,
-          updatedAt: new Date(),
-        });
-        if (!changed) {
-          throw phaseNotFoundError();
+      if (structureTouched) {
+        const changes: StructureFieldChange[] = [];
+        if (input.name !== undefined) {
+          pushChange(changes, "name", auditText(current.name), auditText(input.name));
         }
-        updated = changed;
+        if (input.description !== undefined) {
+          pushChange(changes, "description", auditText(current.description), auditText(input.description));
+        }
+        if (input.responsibleId !== undefined) {
+          pushPersonChange(
+            changes,
+            "responsibleId",
+            current.responsibleId,
+            input.responsibleId,
+            await auditPersonLabel(txRepos, current.responsibleId),
+            await auditPersonLabel(txRepos, input.responsibleId),
+          );
+        }
+        if (completionCriteria !== undefined) {
+          pushChange(
+            changes,
+            "completionCriteria",
+            auditText(current.completionCriteria),
+            auditText(completionCriteria),
+          );
+        }
+        if (input.priority !== undefined) {
+          pushChange(
+            changes,
+            "priority",
+            EAP_PRIORITY_LABELS[current.priority],
+            EAP_PRIORITY_LABELS[input.priority],
+          );
+        }
 
-        await txRepos.audit.create({
-          id: crypto.randomUUID(),
-          projectId,
-          entityType: "PHASE",
-          entityId: updated.id,
-          action: "UPDATE",
-          summary: priorityChanged
-            ? `Prioridade da fase "${updated.name}" alterada de ${EAP_PRIORITY_LABELS[current.priority]} para ${EAP_PRIORITY_LABELS[updated.priority]}.`
-            : `Fase "${updated.name}" atualizada.`,
-          payload: {
-            name: input.name,
-            description: input.description,
-            responsibleId: input.responsibleId,
-            completionCriteria,
-            priority: priorityChanged ? updated.priority : undefined,
-            previousPriority: priorityChanged ? current.priority : undefined,
-          },
-          actorId: actor.id,
-        });
+        // Sem diferença efetiva: não grava UPDATE nem evento de histórico.
+        if (changes.length > 0) {
+          const patch = {
+            ...(input.name !== undefined && input.name !== current.name ? { name: input.name } : {}),
+            ...(input.description !== undefined &&
+            auditText(input.description) !== auditText(current.description)
+              ? { description: input.description }
+              : {}),
+            ...(input.responsibleId !== undefined && input.responsibleId !== current.responsibleId
+              ? { responsibleId: input.responsibleId }
+              : {}),
+            ...(completionCriteria !== undefined && completionCriteria !== current.completionCriteria
+              ? { completionCriteria }
+              : {}),
+            ...(input.priority !== undefined && input.priority !== current.priority
+              ? { priority: input.priority }
+              : {}),
+            updatedBy: actor.id,
+            updatedAt: new Date(),
+          };
+          const changed = await txRepos.phases.update(phaseId, projectId, patch);
+          if (!changed) {
+            throw phaseNotFoundError();
+          }
+          updated = changed;
+
+          await txRepos.audit.create({
+            id: crypto.randomUUID(),
+            projectId,
+            entityType: "PHASE",
+            entityId: updated.id,
+            action: "UPDATE",
+            summary: structureUpdateSummary("fase", updated.name, changes),
+            payload: structureUpdatePayload(changes),
+            actorId: actor.id,
+          });
+        }
       }
 
       if (changedActualDates.length > 0) {

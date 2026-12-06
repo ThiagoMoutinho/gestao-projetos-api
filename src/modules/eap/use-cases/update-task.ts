@@ -16,6 +16,15 @@ import {
   loadTaskInPhase,
   taskNotFoundError,
 } from "./shared";
+import {
+  auditPersonLabel,
+  auditText,
+  pushChange,
+  pushPersonChange,
+  structureUpdatePayload,
+  structureUpdateSummary,
+  type StructureFieldChange,
+} from "./structure-update-audit";
 
 export function makeUpdateTaskUseCase(deps: {
   repos: EapRepos;
@@ -53,16 +62,68 @@ export function makeUpdateTaskUseCase(deps: {
       );
     }
 
-    const priorityChanged = input.priority !== undefined && input.priority !== current.priority;
+    const changes: StructureFieldChange[] = [];
+    if (input.title !== undefined) {
+      pushChange(changes, "title", auditText(current.title), auditText(input.title));
+    }
+    if (input.description !== undefined) {
+      pushChange(changes, "description", auditText(current.description), auditText(input.description));
+    }
+    if (input.assigneeId !== undefined) {
+      pushPersonChange(
+        changes,
+        "assigneeId",
+        current.assigneeId,
+        input.assigneeId,
+        await auditPersonLabel(deps.repos, current.assigneeId),
+        await auditPersonLabel(deps.repos, input.assigneeId),
+      );
+    }
+    if (input.secondaryAssigneeId !== undefined) {
+      pushPersonChange(
+        changes,
+        "secondaryAssigneeId",
+        current.secondaryAssigneeId,
+        input.secondaryAssigneeId,
+        await auditPersonLabel(deps.repos, current.secondaryAssigneeId),
+        await auditPersonLabel(deps.repos, input.secondaryAssigneeId),
+      );
+    }
+    if (input.weight !== undefined) {
+      pushChange(changes, "weight", String(current.weight), String(input.weight));
+    }
+    if (input.priority !== undefined) {
+      pushChange(
+        changes,
+        "priority",
+        EAP_PRIORITY_LABELS[current.priority],
+        EAP_PRIORITY_LABELS[input.priority],
+      );
+    }
+
+    // Sem diferença efetiva: responde o estado atual sem gravar UPDATE nem histórico.
+    if (changes.length === 0) {
+      return toEapTaskDto(current);
+    }
 
     return deps.runInTransaction(async (txRepos) => {
       const updated = await txRepos.tasks.update(taskId, phaseId, {
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
-        ...(input.secondaryAssigneeId !== undefined ? { secondaryAssigneeId: input.secondaryAssigneeId } : {}),
-        ...(input.weight !== undefined ? { weight: input.weight } : {}),
-        ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.title !== undefined && input.title !== current.title ? { title: input.title } : {}),
+        ...(input.description !== undefined &&
+        auditText(input.description) !== auditText(current.description)
+          ? { description: input.description }
+          : {}),
+        ...(input.assigneeId !== undefined && input.assigneeId !== current.assigneeId
+          ? { assigneeId: input.assigneeId }
+          : {}),
+        ...(input.secondaryAssigneeId !== undefined &&
+        input.secondaryAssigneeId !== current.secondaryAssigneeId
+          ? { secondaryAssigneeId: input.secondaryAssigneeId }
+          : {}),
+        ...(input.weight !== undefined && input.weight !== current.weight ? { weight: input.weight } : {}),
+        ...(input.priority !== undefined && input.priority !== current.priority
+          ? { priority: input.priority }
+          : {}),
         updatedBy: actor.id,
         updatedAt: new Date(),
       });
@@ -77,19 +138,8 @@ export function makeUpdateTaskUseCase(deps: {
         entityType: "TASK",
         entityId: updated.id,
         action: "UPDATE",
-        summary: priorityChanged
-          ? `Prioridade da tarefa "${updated.title}" alterada de ${EAP_PRIORITY_LABELS[current.priority]} para ${EAP_PRIORITY_LABELS[updated.priority]}.`
-          : `Tarefa "${updated.title}" atualizada.`,
-        payload: {
-          kind: "STRUCTURE",
-          title: input.title,
-          description: input.description,
-          assigneeId: input.assigneeId,
-          secondaryAssigneeId: input.secondaryAssigneeId,
-          weight: input.weight,
-          priority: priorityChanged ? updated.priority : undefined,
-          previousPriority: priorityChanged ? current.priority : undefined,
-        },
+        summary: structureUpdateSummary("tarefa", updated.title, changes),
+        payload: structureUpdatePayload(changes),
         actorId: actor.id,
       });
 

@@ -149,6 +149,8 @@ describe("Histórico: eventos antigos", () => {
     assert.equal(empty.kind, "STATUS");
     assert.equal(empty.fromStatus, null);
     assert.equal(empty.justification, null);
+    assert.deepEqual(empty.fieldChanges, []);
+    assert.deepEqual(progress.fieldChanges, []);
   });
 
   it("classifica entrega, aceite, rejeição e evidência", () => {
