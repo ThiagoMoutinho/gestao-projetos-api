@@ -47,7 +47,7 @@ function setup(options: { supplier?: boolean; closed?: boolean } = {}) {
 }
 
 const code = (value: string) => (error: unknown) => error instanceof HttpError && error.code === value;
-const body = (versionLabel = "1.0", nature: "SISTEMAS" | "INFRAESTRUTURA" | "PROCESSOS" = "SISTEMAS") => ({ versionLabel, nature });
+const body = (versionLabel = "1.0", nature: "SISTEMAS" | "INFRAESTRUTURA" | "SEGURANCA" | "GOVERNANCA" = "SISTEMAS") => ({ versionLabel, nature });
 
 describe("versões de entrega", () => {
   it("a primeira entrega já tem versão identificável e recebe uma cópia dos itens do modelo publicado", async () => {

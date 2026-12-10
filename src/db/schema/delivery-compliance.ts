@@ -21,7 +21,7 @@ export const deliveryChecklistTemplates = pgTable(
   },
   (table) => [
     uniqueIndex("delivery_checklist_templates_nature_uq").on(table.nature),
-    check("delivery_checklist_templates_nature_chk", sql`${table.nature} IN ('SISTEMAS', 'INFRAESTRUTURA', 'PROCESSOS')`),
+    check("delivery_checklist_templates_nature_chk", sql`${table.nature} IN ('SISTEMAS', 'INFRAESTRUTURA', 'SEGURANCA', 'GOVERNANCA', 'PROCESSOS')`),
   ],
 );
 
@@ -105,7 +105,7 @@ export const projectDeliveryVersions = pgTable(
   (table) => [
     uniqueIndex("project_delivery_versions_label_uq").on(table.projectId, table.versionLabel),
     index("project_delivery_versions_project_idx").on(table.projectId, table.createdAt),
-    check("project_delivery_versions_nature_chk", sql`${table.nature} IN ('SISTEMAS', 'INFRAESTRUTURA', 'PROCESSOS')`),
+    check("project_delivery_versions_nature_chk", sql`${table.nature} IN ('SISTEMAS', 'INFRAESTRUTURA', 'SEGURANCA', 'GOVERNANCA', 'PROCESSOS')`),
     check("project_delivery_versions_label_chk", sql`${table.versionLabel} ~ '^[0-9]+(\\.[0-9]+){0,2}$'`),
   ],
 );

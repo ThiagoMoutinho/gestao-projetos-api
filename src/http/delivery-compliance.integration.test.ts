@@ -134,7 +134,7 @@ describe("Conformidade de Entrega: integração HTTP + banco de testes", () => {
   it("modelos: qualquer usuário consulta; só ADMIN/PMO criam rascunho e publicam; a revisão publicada é imutável", async () => {
     const asSupplier = await call("supplier", "GET", "/delivery-checklist-templates");
     assert.equal(asSupplier.status, 200);
-    assert.deepEqual(asSupplier.body.data.map((template: { nature: string }) => template.nature).sort(), ["INFRAESTRUTURA", "PROCESSOS", "SISTEMAS"]);
+    assert.deepEqual(asSupplier.body.data.map((template: { nature: string }) => template.nature).sort(), ["GOVERNANCA", "INFRAESTRUTURA", "PROCESSOS", "SEGURANCA", "SISTEMAS"]);
     const sistemas = asSupplier.body.data.find((template: { nature: string }) => template.nature === "SISTEMAS");
     assert.equal(sistemas.published.revision, 1);
     assert.equal(sistemas.published.isProposal, false);

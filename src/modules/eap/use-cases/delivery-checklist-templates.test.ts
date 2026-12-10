@@ -24,17 +24,37 @@ const items = [
 ];
 
 describe("modelos de checklist da Conformidade de Entrega", () => {
-  it("há um modelo por natureza, com revisão publicada; Infraestrutura e Processos são propostas sujeitas à validação da CTIN", async () => {
+  it("há um modelo por natureza; Infraestrutura e Processos são propostas sujeitas à validação da CTIN", async () => {
     const { templates } = setup();
     const { data } = await templates.listTemplates(actor("GESTOR"));
-    assert.deepEqual(data.map((template) => template.nature).sort(), ["INFRAESTRUTURA", "PROCESSOS", "SISTEMAS"]);
-    for (const template of data) {
+    assert.deepEqual(data.map((template) => template.nature).sort(), ["GOVERNANCA", "INFRAESTRUTURA", "PROCESSOS", "SEGURANCA", "SISTEMAS"]);
+    const withRevision = data.filter((template) => template.published !== null);
+    assert.deepEqual(withRevision.map((template) => template.nature).sort(), ["INFRAESTRUTURA", "PROCESSOS", "SISTEMAS"]);
+    for (const template of withRevision) {
       assert.equal(template.published?.status, "PUBLICADA");
       assert.equal(template.draft, null);
       assert.ok((template.published?.items.length ?? 0) > 0);
     }
-    const proposals = Object.fromEntries(data.map((template) => [template.nature, template.published?.isProposal]));
+    const proposals = Object.fromEntries(withRevision.map((template) => [template.nature, template.published?.isProposal]));
     assert.deepEqual(proposals, { SISTEMAS: false, INFRAESTRUTURA: true, PROCESSOS: true });
+  });
+
+  it("Segurança e Governança nascem sem revisão e o PMO publica o primeiro modelo", async () => {
+    const { templates } = setup();
+    const { data } = await templates.listTemplates(actor("PMO"));
+    for (const nature of ["SEGURANCA", "GOVERNANCA"] as const) {
+      const template = data.find((entry) => entry.nature === nature);
+      assert.equal(template?.published, null);
+      assert.equal(template?.revisions.length, 0);
+    }
+    const draft = await templates.saveDraft(pmo, "SEGURANCA", { items });
+    assert.equal(draft.revision, 1);
+    const published = await templates.publishDraft(pmo, "SEGURANCA");
+    assert.equal(published.status, "PUBLICADA");
+    assert.equal(published.isProposal, true, "modelo novo continua proposta até a CTIN validar expressamente");
+    await templates.saveDraft(pmo, "GOVERNANCA", { items, ctinValidated: true });
+    const validated = await templates.publishDraft(pmo, "GOVERNANCA");
+    assert.equal(validated.isProposal, false);
   });
 
   it("somente ADMIN e PMO criam rascunho e publicam; os demais perfis só consultam", async () => {

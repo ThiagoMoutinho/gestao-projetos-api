@@ -330,6 +330,13 @@
       "when": 1796120000000,
       "tag": "0046_drop_eap_milestone_priority",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796206400000,
+      "tag": "0047_delivery_natures_seguranca_governanca",
+      "breakpoints": true
     }
   ]
 }

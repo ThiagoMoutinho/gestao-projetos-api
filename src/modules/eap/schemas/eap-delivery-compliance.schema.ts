@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { errorResponseSchema } from "../../../lib/http-error";
-import { DELIVERY_NATURES } from "../repositories/delivery-compliance.contract";
+import { DELIVERY_NATURES, WRITABLE_DELIVERY_NATURES } from "../repositories/delivery-compliance.contract";
 
 export const complianceErrorResponses = {
   400: errorResponseSchema,
@@ -11,8 +11,11 @@ export const complianceErrorResponses = {
   409: errorResponseSchema,
 };
 
-export const deliveryNatureSchema = z.enum(DELIVERY_NATURES).describe("SISTEMAS, INFRAESTRUTURA ou PROCESSOS.");
-export const natureParamsSchema = z.object({ nature: deliveryNatureSchema });
+/** Natureza gravada (inclui PROCESSOS legado, para leitura do histórico). */
+export const deliveryNatureSchema = z.enum(DELIVERY_NATURES).describe("SISTEMAS, INFRAESTRUTURA, SEGURANCA, GOVERNANCA ou PROCESSOS (legado, somente leitura).");
+/** Natureza aceita em escrita: editar modelo e criar entrega. PROCESSOS é recusada. */
+export const writableDeliveryNatureSchema = z.enum(WRITABLE_DELIVERY_NATURES).describe("SISTEMAS, INFRAESTRUTURA, SEGURANCA ou GOVERNANCA.");
+export const natureParamsSchema = z.object({ nature: writableDeliveryNatureSchema });
 
 /** Item do modelo de checklist. */
 export const checklistItemSchema = z.object({
@@ -156,7 +159,7 @@ export const createDeliveryVersionBodySchema = z
       .trim()
       .regex(/^[0-9]+(\.[0-9]+){0,2}$/, "Use o formato 1.0, 1.1 ou 2.0.")
       .describe("Versão do produto ou solução, por exemplo 1.0, 1.1 ou 2.0."),
-    nature: deliveryNatureSchema,
+    nature: writableDeliveryNatureSchema,
     notes: z.string().trim().max(2000).nullable().optional(),
   })
   .strict();

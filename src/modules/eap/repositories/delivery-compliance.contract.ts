@@ -3,8 +3,12 @@
  * As rodadas de avaliação do marco continuam em `eap_milestone_deliveries`; aqui só há o vínculo com a versão.
  */
 
-export const DELIVERY_NATURES = ["SISTEMAS", "INFRAESTRUTURA", "PROCESSOS"] as const;
+/** Todas as naturezas já gravadas no banco. PROCESSOS é legado: mantida para o histórico, sem modelo editável nem novas entregas. */
+export const DELIVERY_NATURES = ["SISTEMAS", "INFRAESTRUTURA", "SEGURANCA", "GOVERNANCA", "PROCESSOS"] as const;
 export type DeliveryNature = (typeof DELIVERY_NATURES)[number];
+
+/** Naturezas em uso: as únicas aceitas para editar modelos e criar novas entregas. */
+export const WRITABLE_DELIVERY_NATURES = ["SISTEMAS", "INFRAESTRUTURA", "SEGURANCA", "GOVERNANCA"] as const satisfies readonly DeliveryNature[];
 
 export type ChecklistTemplateRow = { id: string; nature: DeliveryNature; name: string };
 

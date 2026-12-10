@@ -26,11 +26,17 @@ export type DeliveryComplianceState = {
   roundsByVersion: Record<string, number>;
 };
 
-const NAMES: Record<DeliveryNature, string> = {
+const NAMES: Partial<Record<DeliveryNature, string>> = {
   SISTEMAS: "Sistemas e desenvolvimento de software",
   INFRAESTRUTURA: "Infraestrutura e tecnologia",
   PROCESSOS: "Processos e serviços",
 };
+
+/** Modelos sem revisão (como após a migração 0047): o PMO monta e publica pelo editor. */
+const EMPTY_TEMPLATES: Array<{ nature: DeliveryNature; name: string }> = [
+  { nature: "SEGURANCA", name: "Segurança" },
+  { nature: "GOVERNANCA", name: "Governança" },
+];
 
 /** Modelos publicados (revisão 1) com poucos itens: três obrigatórios e um opcional por natureza. */
 export function createDeliveryComplianceState(seed?: Partial<DeliveryComplianceState>): DeliveryComplianceState {
@@ -46,9 +52,12 @@ export function createDeliveryComplianceState(seed?: Partial<DeliveryComplianceS
     };
   }
   const state: DeliveryComplianceState = { templates: [], revisions: [], items: [], versions: [], versionItems: [], itemEvents: [], roundsByVersion: {} };
+  for (const { nature, name } of EMPTY_TEMPLATES) {
+    state.templates.push({ id: `tpl-${nature.toLowerCase()}`, nature, name });
+  }
   for (const nature of Object.keys(NAMES) as DeliveryNature[]) {
     const key = nature.toLowerCase();
-    state.templates.push({ id: `tpl-${key}`, nature, name: NAMES[nature] });
+    state.templates.push({ id: `tpl-${key}`, nature, name: NAMES[nature] ?? nature });
     state.revisions.push({
       id: `rev-${key}-1`,
       templateId: `tpl-${key}`,
