@@ -161,6 +161,24 @@ export async function recordProjectStatusChange(
   });
 }
 
+/** Registra a alteração da classificação do projeto (modelo de checklist), com valor anterior e novo. */
+export async function recordProjectClassificationChange(
+  repos: ProjectRepos,
+  data: { projectId: string; from: string | null; to: string | null; actorId: string },
+) {
+  const fromLabel = data.from ?? "sem classificação";
+  const toLabel = data.to ?? "sem classificação";
+  await repos.audit.create({
+    projectId: data.projectId,
+    entityType: "PROJECT",
+    entityId: data.projectId,
+    action: "CLASSIFICATION_CHANGE",
+    summary: `Classificação do projeto alterada de ${fromLabel} para ${toLabel}.`,
+    payload: { kind: "CLASSIFICATION_CHANGE", from: data.from, to: data.to },
+    actorId: data.actorId,
+  });
+}
+
 /**
  * Valida a função do catálogo de um participante. A função é só rótulo: exige o acesso de Observador, tem de existir e estar
  * ativa (a que o participante já tem continua válida mesmo desativada). Devolve o resumo para exibir/auditar ou null.

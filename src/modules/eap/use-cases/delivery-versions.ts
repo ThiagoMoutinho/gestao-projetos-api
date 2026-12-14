@@ -143,20 +143,32 @@ export function makeDeliveryVersionUseCases(deps: { repos: EapRepos; runInTransa
           "DELIVERY_PROJECT_WITHOUT_SUPPLIER",
         );
       }
+      const classification = project.classification ?? null;
+      if (!classification) {
+        throw new HttpError(
+          409,
+          "Defina a classificação do projeto (Sistemas, Infraestrutura, Segurança ou Governança) antes de registrar uma versão de entrega.",
+          "DELIVERY_PROJECT_WITHOUT_CLASSIFICATION",
+        );
+      }
 
       return deps.runInTransaction(async (repos) => {
         if (await repos.deliveryCompliance.findVersionByLabel(projectId, body.versionLabel)) {
           throw new HttpError(409, `A versão ${body.versionLabel} já está registrada neste projeto.`, "DELIVERY_VERSION_LABEL_EXISTS");
         }
-        const revision = await repos.deliveryCompliance.getLatestPublished(body.nature);
+        const revision = await repos.deliveryCompliance.getLatestPublished(classification);
         if (!revision) {
-          throw new HttpError(409, "Não há modelo de checklist publicado para esta natureza.", "DELIVERY_TEMPLATE_NOT_PUBLISHED");
+          throw new HttpError(
+            409,
+            "Não há modelo de checklist publicado para a classificação deste projeto. O PMO precisa publicar o modelo correspondente.",
+            "DELIVERY_TEMPLATE_NOT_PUBLISHED",
+          );
         }
         const now = new Date();
         const { version } = await repos.deliveryCompliance.createVersion({
           projectId,
           versionLabel: body.versionLabel,
-          nature: body.nature,
+          nature: classification,
           revision,
           notes: body.notes?.trim() ? body.notes.trim() : null,
           createdBy: actor.id,
@@ -168,11 +180,12 @@ export function makeDeliveryVersionUseCases(deps: { repos: EapRepos; runInTransa
           entityType: "DELIVERY_VERSION",
           entityId: version.id,
           action: "CREATE",
-          summary: `Versão de entrega ${version.versionLabel} registrada (${body.nature}).`,
+          summary: `Versão de entrega ${version.versionLabel} registrada (${classification}).`,
           payload: {
             kind: "DELIVERY_VERSION_CREATED",
             versionLabel: version.versionLabel,
-            nature: body.nature,
+            nature: classification,
+            classification,
             templateRevision: revision.revision,
             templateIsProposal: revision.isProposal,
             itemCount: revision.items.length,

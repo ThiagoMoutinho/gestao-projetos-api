@@ -71,7 +71,7 @@ async function setup(options: { closed?: boolean } = {}) {
   const versions = makeDeliveryVersionUseCases(deps);
   const items = makeDeliveryItemUseCases(deps);
   if (options.closed) store.projects[0].status = "EM_EXECUCAO";
-  const version = await versions.createVersion(supplier, "project-1", { versionLabel: "1.0", nature: "SISTEMAS" });
+  const version = await versions.createVersion(supplier, "project-1", { versionLabel: "1.0" });
   if (options.closed) store.projects[0].status = "CONCLUIDO";
   const byType = (type: string) => version.items.find((item) => item.documentType === type)?.id as string;
   return { store, versions, items, version, byType, escopo: byType("ESCOPO_CRITERIOS"), plano: byType("PLANO_TESTES"), docs: byType("DOCUMENTACAO"), integracoes: byType("INTEGRACOES_DEPENDENCIAS") };

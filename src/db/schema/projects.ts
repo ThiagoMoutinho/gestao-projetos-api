@@ -53,6 +53,11 @@ export const projects = pgTable(
     glpiTicketId: text("glpi_ticket_id"),
     /** Chamado GLPI da solicitação formal de abertura feita ao Escritório de Projetos (opcional). */
     pmoGlpiTicketId: text("pmo_glpi_ticket_id"),
+    /**
+     * Classificação principal do projeto (modelo de checklist de entregas). Independente de área solicitante
+     * e setores beneficiados. Null = legado sem classificação definida (sem backfill automático).
+     */
+    classification: text("classification"),
     ownerId: text("owner_id")
       .notNull()
       .references(() => user.id),
@@ -92,6 +97,10 @@ export const projects = pgTable(
   (table) => [
     index("projects_owner_id_idx").on(table.ownerId),
     index("projects_archived_at_idx").on(table.archivedAt),
+    check(
+      "projects_classification_chk",
+      sql`${table.classification} IS NULL OR ${table.classification} IN ('SISTEMAS', 'INFRAESTRUTURA', 'SEGURANCA', 'GOVERNANCA')`,
+    ),
     check(
       "projects_planned_dates_chk",
       sql`${table.plannedEndAt} IS NULL OR ${table.plannedStartAt} IS NULL OR ${table.plannedEndAt} >= ${table.plannedStartAt}`,

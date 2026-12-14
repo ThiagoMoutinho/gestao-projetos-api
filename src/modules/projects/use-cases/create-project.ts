@@ -43,6 +43,7 @@ export function makeCreateProjectUseCase(deps: {
         name: input.name,
         description: input.description ?? null,
         glpiTicketId: input.glpiTicketId ?? null,
+        classification: input.classification ?? null,
         ownerId,
         status: input.status ?? "NAO_INICIADO",
       });

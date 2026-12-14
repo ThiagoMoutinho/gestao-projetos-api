@@ -12,6 +12,13 @@ export const projectStatusSchema = z.enum([
   "SUSPENSO",
 ]);
 
+/**
+ * Classificação principal do projeto (modelo de checklist). Distinta de área solicitante e setores beneficiados.
+ * PROCESSOS não entra aqui: permanece só no histórico de versões/modelos.
+ */
+export const projectClassificationSchema = z.enum(["SISTEMAS", "INFRAESTRUTURA", "SEGURANCA", "GOVERNANCA"]);
+export type ProjectClassification = z.infer<typeof projectClassificationSchema>;
+
 export const projectOperationalStateSchema = z.enum(["NORMAL", "PAUSADO", "PARALISADO"]);
 export type ProjectOperationalState = z.infer<typeof projectOperationalStateSchema>;
 
@@ -42,6 +49,7 @@ export const createProjectBodySchema = z.object({
   name: z.string().trim().min(1).max(255),
   description: z.string().trim().max(4000).nullable().optional(),
   glpiTicketId: z.string().trim().max(50).nullable().optional(),
+  classification: projectClassificationSchema.nullable().optional().describe("Classificação do projeto (modelo de checklist)."),
   ownerId: z.string().min(1).optional(),
   status: projectStatusSchema.optional(),
 });
@@ -52,6 +60,10 @@ export const updateProjectBodySchema = z
     description: z.string().trim().max(4000).nullable().optional(),
     glpiTicketId: z.string().trim().max(50).nullable().optional(),
     pmoGlpiTicketId: z.string().trim().max(50).nullable().optional(),
+    classification: projectClassificationSchema
+      .nullable()
+      .optional()
+      .describe("Classificação do projeto. Somente ADMIN e PMO podem alterar."),
     ownerId: z.string().min(1).optional(),
     status: projectStatusSchema.optional(),
   })
@@ -128,6 +140,9 @@ export const projectSchema = z.object({
   description: z.string().nullable(),
   glpiTicketId: z.string().nullable(),
   pmoGlpiTicketId: z.string().nullable(),
+  classification: projectClassificationSchema
+    .nullable()
+    .describe("Classificação do projeto para o modelo de checklist; null se ainda não definida."),
   ownerId: z.string(),
   status: projectStatusSchema,
   operationalState: projectOperationalStateSchema.describe(

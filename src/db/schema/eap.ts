@@ -90,6 +90,7 @@ export const eapAuditActionEnum = pgEnum("eap_audit_action", [
   "MEMBER_UPDATE",
   "MEMBER_REMOVE",
   "OWNER_TRANSFER",
+  "CLASSIFICATION_CHANGE",
   "INSTITUTIONAL_VALIDATE",
   "EXECUTIVE_SUMMARY_VALIDATE",
 ]);

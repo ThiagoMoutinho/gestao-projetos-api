@@ -31,6 +31,7 @@ export type InMemoryStore = {
 
 /** Projeto sem planejamento definido (datas vigentes e linha de base vazias) e não arquivado. */
 export const noPlan = {
+  classification: null,
   operationalState: "NORMAL" as const,
   baselineStartAt: null,
   baselineEndAt: null,

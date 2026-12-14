@@ -958,6 +958,8 @@ export function makeProject(
     createdAt: overrides.createdAt ?? now,
     updatedAt: overrides.updatedAt ?? now,
     ...overrides,
+    // Padrão dos testes de entrega: classificação SISTEMAS (modelo publicado no seed em memória).
+    classification: overrides.classification !== undefined ? overrides.classification : "SISTEMAS",
   };
 }
 

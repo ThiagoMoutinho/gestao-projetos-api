@@ -99,9 +99,14 @@ describe("Conformidade de Entrega: integração HTTP + banco de testes", () => {
   });
 
   it("prepara projeto com fornecedor, fase e marco de homologação pela API", async () => {
-    const project = await call("pmo", "POST", "/projects", { name: `Projeto DC ${RUN}`, ownerId: people.owner.id });
+    const project = await call("pmo", "POST", "/projects", {
+      name: `Projeto DC ${RUN}`,
+      ownerId: people.owner.id,
+      classification: "SISTEMAS",
+    });
     assert.equal(project.status, 201, JSON.stringify(project.body));
     projectId = project.body.id;
+    assert.equal(project.body.classification, "SISTEMAS");
     for (const [who, role] of [["supplier", "FORNECEDOR"], ["tech", "RESPONSAVEL_TECNICO"], ["dev", "DESENVOLVEDOR"]] as const) {
       const member = await call("pmo", "POST", `/projects/${projectId}/members`, { userId: people[who].id, role });
       assert.equal(member.status, 201, `${who}: ${JSON.stringify(member.body)}`);
@@ -162,16 +167,17 @@ describe("Conformidade de Entrega: integração HTTP + banco de testes", () => {
   });
 
   it("versão 1.0 copia os itens da revisão publicada; rótulo duplicado, papel sem permissão e formato inválido são recusados", async () => {
-    assert.equal((await call("pmo", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0", nature: "SISTEMAS" })).status, 403);
-    assert.equal((await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "v1", nature: "SISTEMAS" })).status, 400);
-    const created = await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0", nature: "SISTEMAS", notes: "Primeira entrega." });
+    assert.equal((await call("pmo", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0" })).status, 403);
+    assert.equal((await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "v1" })).status, 400);
+    const created = await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0", notes: "Primeira entrega." });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     versionId = created.body.id;
+    assert.equal(created.body.nature, "SISTEMAS");
     assert.equal(created.body.templateRevision, 2);
     assert.equal(created.body.items.length, 3);
     assert.equal(created.body.conformity.required, 2);
     assert.equal(created.body.conformity.conforming, false);
-    assert.equal((await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0", nature: "SISTEMAS" })).status, 409);
+    assert.equal((await call("supplier", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.0" })).status, 409);
 
     const listed = await call("pmo", "GET", `/projects/${projectId}/delivery-versions`);
     assert.equal(listed.status, 200);
@@ -260,7 +266,7 @@ describe("Conformidade de Entrega: integração HTTP + banco de testes", () => {
   it("homologação do marco final: bloqueada com documento obrigatório pendente e liberada com a versão conforme; a rodada registra a versão", async () => {
     const lib = `/projects/${projectId}/phases/${phaseId}/milestones/${milestoneId}`;
     // Nova versão evolutiva (revisão publicada mais recente, com 1 documento obrigatório) ainda não conforme.
-    const second = await call("dev", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.1", nature: "SISTEMAS" });
+    const second = await call("dev", "POST", `/projects/${projectId}/delivery-versions`, { versionLabel: "1.1" });
     assert.equal(second.status, 201, JSON.stringify(second.body));
 
     const deliver = await call("supplier", "POST", `${lib}/deliver`, {});

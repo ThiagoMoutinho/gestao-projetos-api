@@ -10,6 +10,7 @@ export type NewProjectRecord = {
   name: string;
   description: string | null;
   glpiTicketId: string | null;
+  classification: ProjectRow["classification"];
   ownerId: string;
   status: ProjectRow["status"];
 };
@@ -19,6 +20,7 @@ export type ProjectUpdateRecord = {
   description?: string | null;
   glpiTicketId?: string | null;
   pmoGlpiTicketId?: string | null;
+  classification?: ProjectRow["classification"];
   ownerId?: string;
   status?: ProjectRow["status"];
   operationalState?: ProjectRow["operationalState"];
@@ -105,6 +107,7 @@ export type ProjectAuditAction =
   | "DELETE"
   | "INSTITUTIONAL_VALIDATE"
   | "STATUS_CHANGE"
+  | "CLASSIFICATION_CHANGE"
   | "MEMBER_ADD"
   | "MEMBER_UPDATE"
   | "MEMBER_REMOVE"

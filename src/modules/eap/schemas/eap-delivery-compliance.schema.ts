@@ -159,10 +159,12 @@ export const createDeliveryVersionBodySchema = z
       .trim()
       .regex(/^[0-9]+(\.[0-9]+){0,2}$/, "Use o formato 1.0, 1.1 ou 2.0.")
       .describe("Versão do produto ou solução, por exemplo 1.0, 1.1 ou 2.0."),
-    nature: writableDeliveryNatureSchema,
     notes: z.string().trim().max(2000).nullable().optional(),
   })
-  .strict();
+  .strict()
+  .describe(
+    "A classificação do projeto define o modelo de checklist. Não envie natureza: o servidor usa projects.classification.",
+  );
 
 export type CreateDeliveryVersionBody = z.infer<typeof createDeliveryVersionBodySchema>;
 export type DeliveryVersionDto = z.infer<typeof deliveryVersionSchema>;

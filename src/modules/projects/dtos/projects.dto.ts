@@ -10,6 +10,7 @@ export type CreateProjectInput = {
   name: string;
   description?: string | null;
   glpiTicketId?: string | null;
+  classification?: ProjectRow["classification"];
   ownerId?: string;
   status?: ProjectRow["status"];
 };
@@ -19,6 +20,7 @@ export type UpdateProjectInput = {
   description?: string | null;
   glpiTicketId?: string | null;
   pmoGlpiTicketId?: string | null;
+  classification?: ProjectRow["classification"];
   ownerId?: string;
   status?: ProjectRow["status"];
 };
@@ -43,6 +45,7 @@ export type ProjectDto = {
   description: string | null;
   glpiTicketId: string | null;
   pmoGlpiTicketId: string | null;
+  classification: ProjectRow["classification"];
   ownerId: string;
   status: ProjectRow["status"];
   /** Estado operacional vigente (NORMAL / PAUSADO / PARALISADO), independente da saúde. */
@@ -128,6 +131,7 @@ export function toProjectDto(row: ProjectRow, archivedByUser: UserRow | null = n
     description: row.description,
     glpiTicketId: row.glpiTicketId,
     pmoGlpiTicketId: row.pmoGlpiTicketId,
+    classification: row.classification ?? null,
     ownerId: row.ownerId,
     status: row.status,
     operationalState: row.operationalState,

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
+import type { ProjectClassification } from "../../projects/schemas/projects.schema";
 import { createDeliveryVersionBodySchema } from "../schemas/eap-delivery-compliance.schema";
 import { createEapInMemoryStore, makeEapInMemoryRepos, makeEapInMemoryTransactionRunner, makeMember, makeProject, makeUser } from "../test/in-memory";
 import { makeDeliveryChecklistTemplateUseCases } from "./delivery-checklist-templates";
@@ -21,15 +22,22 @@ const admin = actor("ADMIN", "admin-1");
 const coordinator = actor("COORDENADOR", "coord-1");
 const outsider = actor("GESTOR", "fora-1");
 
-function setup(options: { supplier?: boolean; closed?: boolean } = {}) {
+function setup(options: { supplier?: boolean; closed?: boolean; classification?: ProjectClassification | null } = {}) {
   const hasSupplier = options.supplier !== false;
+  const classification = options.classification === undefined ? ("SISTEMAS" as const) : options.classification;
   const store = createEapInMemoryStore({
     users: ["dono-1", "gestor-1", "forn-1", "po-1", "dev-1", "tec-1", "obs-1", "pmo-1", "admin-1", "coord-1", "fora-1"].map((id) =>
       makeUser({ id, name: `Pessoa ${id}`, role: id.startsWith("pmo") ? "PMO" : id.startsWith("admin") ? "ADMIN" : id.startsWith("coord") ? "COORDENADOR" : id.startsWith("forn") ? "FORNECEDOR" : id.startsWith("gestor") || id.startsWith("dono") || id.startsWith("fora") ? "GESTOR" : "COLABORADOR" }),
     ),
     projects: [
-      makeProject({ id: "project-1", name: "Portal", ownerId: "dono-1", ...(options.closed ? { status: "CONCLUIDO" as const } : {}) }),
-      makeProject({ id: "project-2", name: "Outro", ownerId: "dono-1" }),
+      makeProject({
+        id: "project-1",
+        name: "Portal",
+        ownerId: "dono-1",
+        classification,
+        ...(options.closed ? { status: "CONCLUIDO" as const } : {}),
+      }),
+      makeProject({ id: "project-2", name: "Outro", ownerId: "dono-1", classification }),
     ],
     members: [
       makeMember({ id: "m1", projectId: "project-1", userId: "gestor-1", role: "GESTOR" }),
@@ -47,7 +55,7 @@ function setup(options: { supplier?: boolean; closed?: boolean } = {}) {
 }
 
 const code = (value: string) => (error: unknown) => error instanceof HttpError && error.code === value;
-const body = (versionLabel = "1.0", nature: "SISTEMAS" | "INFRAESTRUTURA" | "SEGURANCA" | "GOVERNANCA" = "SISTEMAS") => ({ versionLabel, nature });
+const body = (versionLabel = "1.0") => ({ versionLabel });
 
 describe("versões de entrega", () => {
   it("a primeira entrega já tem versão identificável e recebe uma cópia dos itens do modelo publicado", async () => {
@@ -93,14 +101,14 @@ describe("versões de entrega", () => {
     assert.equal(other.versionLabel, "1.0");
   });
 
-  it("formato do rótulo: 1.0, 1.1, 2.0 e 1.2.3 valem; texto livre não", () => {
+  it("formato do rótulo: 1.0, 1.1, 2.0 e 1.2.3 valem; texto livre não; natureza não entra no body", () => {
     for (const label of ["1.0", "1.1", "2.0", "10", "1.2.3"]) {
-      assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: label, nature: "SISTEMAS" }).success, true, label);
+      assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: label }).success, true, label);
     }
     for (const label of ["v1", "1.", ".1", "1.0-beta", "um", "1.2.3.4", ""]) {
-      assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: label, nature: "SISTEMAS" }).success, false, label);
+      assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: label }).success, false, label);
     }
-    assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: "1.0", nature: "OUTRA" }).success, false);
+    assert.equal(createDeliveryVersionBodySchema.safeParse({ versionLabel: "1.0", nature: "SISTEMAS" }).success, false);
   });
 
   it("dono, gestor, fornecedor, PO, desenvolvedor e responsável técnico registram versões; ADMIN, PMO, coordenação, observador e quem não é do projeto, não", async () => {
@@ -168,9 +176,23 @@ describe("versões de entrega", () => {
   });
 
   it("modelo de Infraestrutura (proposta) marca a versão como baseada em proposta", async () => {
-    const { versions } = setup();
-    const infra = await versions.createVersion(manager, "project-1", body("1.0", "INFRAESTRUTURA"));
+    const { versions } = setup({ classification: "INFRAESTRUTURA" });
+    const infra = await versions.createVersion(manager, "project-1", body("1.0"));
     assert.equal(infra.nature, "INFRAESTRUTURA");
     assert.equal(infra.templateIsProposal, true);
+  });
+
+  it("projeto sem classificação não registra versão; classificação sem modelo publicado também bloqueia", async () => {
+    const pending = setup({ classification: null });
+    await assert.rejects(
+      () => pending.versions.createVersion(manager, "project-1", body("1.0")),
+      code("DELIVERY_PROJECT_WITHOUT_CLASSIFICATION"),
+    );
+
+    const unpublished = setup({ classification: "SEGURANCA" });
+    await assert.rejects(
+      () => unpublished.versions.createVersion(manager, "project-1", body("1.0")),
+      code("DELIVERY_TEMPLATE_NOT_PUBLISHED"),
+    );
   });
 });

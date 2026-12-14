@@ -70,7 +70,7 @@ async function setup(options: Options = {}) {
     deps,
     versions,
     items,
-    createVersion: (label = "1.0") => versions.createVersion(supplier, "project-1", { versionLabel: label, nature: "SISTEMAS" }),
+    createVersion: (label = "1.0") => versions.createVersion(supplier, "project-1", { versionLabel: label }),
     deliver: (input: Parameters<typeof deliver>[4] = {}) => deliver(supplier, "project-1", phase.id, milestone.id, input),
     approveMilestone: () => review(pmo, "project-1", phase.id, milestone.id, { decision: "APROVADO" }),
     rejectMilestone: () =>
@@ -176,7 +176,7 @@ describe("homologação do marco final bloqueada pela conformidade documental", 
     assert.equal((await ctx.approveMilestone()).status, "APROVADO", "a rodada avaliou a 1.0, que está conforme");
     assert.notEqual(second.id, first.id);
 
-    const outro = await ctx.versions.createVersion(supplier, "project-2", { versionLabel: "9.0", nature: "SISTEMAS" });
+    const outro = await ctx.versions.createVersion(supplier, "project-2", { versionLabel: "9.0" });
     const fresh = await setup();
     await assert.rejects(() => fresh.deliver({ deliveryVersionId: outro.id }), code("DELIVERY_VERSION_NOT_FOUND"));
   });

@@ -21,6 +21,11 @@ export function canCreateProject(role: UserRole): boolean {
   return role === "ADMIN" || role === "PMO";
 }
 
+/** Somente ADMIN e PMO alteram a classificação de um projeto já cadastrado. */
+export function canChangeProjectClassification(role: UserRole): boolean {
+  return role === "ADMIN" || role === "PMO";
+}
+
 export function canAssignProjectOwner(role: UserRole): boolean {
   return role === "ADMIN" || role === "PMO" || role === "COORDENADOR";
 }
