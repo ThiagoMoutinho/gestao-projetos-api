@@ -2,7 +2,7 @@ import { HttpError } from "../../../lib/http-error";
 import type { AuthUser } from "../../../lib/session";
 import type { UpdateProjectInput } from "../dtos/projects.dto";
 import { toProjectDetail } from "../dtos/projects.dto";
-import { canTransferOwnership } from "../projects.authorization";
+import { canChangeProjectClassification, canTransferOwnership } from "../projects.authorization";
 import type { ProjectRepos, TransactionRunner } from "../repositories/contracts";
 import {
   assertCanUpdate,
@@ -10,6 +10,7 @@ import {
   loadProjectAccess,
   ownerNotFoundError,
   recordOwnerTransfer,
+  recordProjectClassificationChange,
   recordProjectStatusChange,
 } from "./shared";
 
@@ -32,6 +33,22 @@ export function makeUpdateProjectUseCase(deps: {
 
     const ownerIdChanged = Boolean(input.ownerId && input.ownerId !== project.ownerId);
     const statusChanged = input.status !== undefined && input.status !== project.status;
+    const classificationChanged =
+      input.classification !== undefined && input.classification !== (project.classification ?? null);
+    if (classificationChanged && !canChangeProjectClassification(actor.role)) {
+      throw new HttpError(
+        403,
+        "Somente ADMIN e PMO podem alterar a classificação do projeto.",
+        "PROJECT_CLASSIFICATION_FORBIDDEN",
+      );
+    }
+    if (input.classification === null && project.classification) {
+      throw new HttpError(
+        409,
+        "A classificação definida não pode ser removida. É possível definir a de um projeto ainda sem classificação ou trocá-la por outra.",
+        "PROJECT_CLASSIFICATION_CLEAR_FORBIDDEN",
+      );
+    }
     // Concluído só pelo encerramento formal (POST /projects/:id/closure), que confere a elegibilidade;
     // depois de concluído, a situação não volta pela edição comum.
     if (statusChanged && input.status === "CONCLUIDO") {
@@ -76,6 +93,7 @@ export function makeUpdateProjectUseCase(deps: {
           ? { glpiTicketId: input.glpiTicketId }
           : {}),
         ...(input.pmoGlpiTicketId !== undefined ? { pmoGlpiTicketId: input.pmoGlpiTicketId } : {}),
+        ...(input.classification !== undefined ? { classification: input.classification } : {}),
         ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
         updatedAt: new Date(),
@@ -99,6 +117,15 @@ export function makeUpdateProjectUseCase(deps: {
           projectId,
           from: project.status,
           to: row.status,
+          actorId: actor.id,
+        });
+      }
+
+      if (classificationChanged) {
+        await recordProjectClassificationChange(txRepos, {
+          projectId,
+          from: project.classification ?? null,
+          to: row.classification ?? null,
           actorId: actor.id,
         });
       }

@@ -178,3 +178,47 @@ describe("Auditoria de status e titularidade do projeto", () => {
     });
   });
 });
+
+describe("Auditoria da classificação do projeto", () => {
+  const rejects = (code: string) => (error: unknown) => error instanceof HttpError && error.code === code;
+
+  it("classifica um projeto legado e troca a classificação sem apagar o registro anterior", async () => {
+    const { store, deps } = setup();
+    const updateProject = makeUpdateProjectUseCase(deps);
+
+    await updateProject(actor("PMO"), "project-1", { classification: "SISTEMAS" });
+    await updateProject(actor("PMO"), "project-1", { classification: "INFRAESTRUTURA" });
+
+    assert.equal(store.projects[0].classification, "INFRAESTRUTURA");
+    assert.equal(store.audit.length, 2);
+    assert.deepEqual(store.audit[0].payload, { kind: "CLASSIFICATION_CHANGE", from: null, to: "SISTEMAS" });
+    assert.deepEqual(store.audit[1].payload, { kind: "CLASSIFICATION_CHANGE", from: "SISTEMAS", to: "INFRAESTRUTURA" });
+    assert.equal(store.audit[0].action, "CLASSIFICATION_CHANGE");
+    assert.equal(store.audit[1].action, "CLASSIFICATION_CHANGE");
+  });
+
+  it("não remove uma classificação já definida nem grava auditoria", async () => {
+    const { store, deps } = setup();
+    store.projects[0].classification = "SEGURANCA";
+    const updateProject = makeUpdateProjectUseCase(deps);
+
+    await assert.rejects(
+      () => updateProject(actor("PMO"), "project-1", { classification: null }),
+      rejects("PROJECT_CLASSIFICATION_CLEAR_FORBIDDEN"),
+    );
+    assert.equal(store.projects[0].classification, "SEGURANCA");
+    assert.equal(store.audit.length, 0);
+  });
+
+  it("impede quem não é ADMIN ou PMO de alterar a classificação", async () => {
+    const { store, deps } = setup();
+    const updateProject = makeUpdateProjectUseCase(deps);
+
+    await assert.rejects(
+      () => updateProject(actor("GESTOR", "owner-1"), "project-1", { classification: "GOVERNANCA" }),
+      rejects("PROJECT_CLASSIFICATION_FORBIDDEN"),
+    );
+    assert.equal(store.projects[0].classification, null);
+    assert.equal(store.audit.length, 0);
+  });
+});
